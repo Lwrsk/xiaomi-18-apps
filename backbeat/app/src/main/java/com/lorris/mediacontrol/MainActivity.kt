@@ -15,6 +15,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
+import android.hardware.display.DisplayManager
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -165,6 +166,7 @@ class MainActivity : Activity() {
             if (::badgeRow.isInitialized) badgeRow.switch?.setChecked(m == NeonPlayerView.Mode.BADGE, true)
         }
         frame.addView(preview, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        updatePreviewCamera()
         previewCard.addView(frame)
         previewCard.addView(
             text(getString(R.string.preview_caption), 12f, colorSummary).apply { gravity = Gravity.CENTER },
@@ -235,6 +237,14 @@ class MainActivity : Activity() {
 
         col.addView(text(getString(R.string.footer), 12f, colorSummary), margins(start = 28, top = 18, end = 28))
         return scroll
+    }
+
+    /** Shows the rear camera's lenses in the preview, where they are on the real thing. */
+    private fun updatePreviewCamera() {
+        val id = RearDisplays.find(this) ?: return
+        val display = getSystemService(DisplayManager::class.java)?.getDisplay(id) ?: return
+        val camera = RearCamera.natural(display)
+        preview.setCamera(camera.rects, camera.width, camera.height, drawGlass = true)
     }
 
     private fun applySystemBarStyle() {
@@ -381,6 +391,7 @@ class MainActivity : Activity() {
     private fun setRearOverride(id: Int?) {
         Prefs.setRearIdOverride(this, id)
         AppLog.i(if (id == null) "Écran arrière : automatique" else "Écran arrière forcé : #$id")
+        updatePreviewCamera()
         refreshStatus()
     }
 
@@ -394,7 +405,7 @@ class MainActivity : Activity() {
     private fun copyDiagnostic() {
         refreshStatus()
         val text = buildString {
-            appendLine("Media Control — diagnostic")
+            appendLine("Backbeat — diagnostic")
             appendLine("${getString(R.string.notif_title)} : ${notifRow.value?.text} · ${notifRow.summary.text}")
             appendLine("Shizuku : ${shizukuRow.value?.text} · ${shizukuRow.summary.text}")
             appendLine("${getString(R.string.rear_title)} : ${rearRow.summary.text} (${rearRow.value?.text})")
@@ -405,7 +416,7 @@ class MainActivity : Activity() {
             append(AppLog.text())
         }
         // Android shows its own "copied" confirmation.
-        getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Media Control", text))
+        getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Backbeat", text))
     }
 
     // HyperOS-style building blocks

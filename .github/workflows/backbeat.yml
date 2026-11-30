@@ -1,10 +1,10 @@
-name: Media Control
+name: Backbeat
 
 on:
   push:
     paths:
-      - "media-control/**"
-      - ".github/workflows/media-control.yml"
+      - "backbeat/**"
+      - ".github/workflows/backbeat.yml"
   workflow_dispatch:
 
 permissions:
@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: media-control
+        working-directory: backbeat
     steps:
       - uses: actions/checkout@v4
 
@@ -28,6 +28,7 @@ jobs:
 
       # Same signing key from one build to the next, so a new APK installs over the old one
       # (keeps Shizuku and notification access). A new key is made only if the cache expires.
+      # The cache key keeps its first name on purpose: renaming it would mean a new key.
       - name: Restore signing key
         uses: actions/cache@v4
         with:
@@ -50,23 +51,23 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon assembleDebug
-          cp app/build/outputs/apk/debug/app-debug.apk MediaControl.apk
+          cp app/build/outputs/apk/debug/app-debug.apk Backbeat.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: MediaControl-apk
-          path: media-control/MediaControl.apk
+          name: Backbeat-apk
+          path: backbeat/Backbeat.apk
 
       # A fixed download link for the phone:
-      # https://github.com/<owner>/<repo>/releases/download/media-control-latest/MediaControl.apk
+      # https://github.com/<owner>/<repo>/releases/download/backbeat-latest/Backbeat.apk
       - name: Publish "latest" release
         if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release delete media-control-latest --yes --cleanup-tag || true
-          gh release create media-control-latest MediaControl.apk \
+          gh release delete backbeat-latest --yes --cleanup-tag || true
+          gh release create backbeat-latest Backbeat.apk \
             --target "${{ github.sha }}" \
             --prerelease \
-            --title "Media Control — dernière version" \
-            --notes "Compilé automatiquement depuis ${{ github.sha }}. Installe MediaControl.apk sur le téléphone."
+            --title "Backbeat — dernière version" \
+            --notes "Compilé automatiquement depuis ${{ github.sha }}. Installe Backbeat.apk sur le téléphone."

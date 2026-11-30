@@ -1,6 +1,6 @@
 <resources>
-    <string name="app_name" translatable="false">Media Control</string>
-    <string name="subtitle">Media controls on the rear screen</string>
+    <string name="app_name" translatable="false">Backbeat</string>
+    <string name="subtitle">Your music, on the back</string>
     <string name="preview_caption">Live preview · tap to switch view · swipe ← → for ±10 s</string>
 
     <string name="action_send">Show on rear screen</string>
@@ -15,7 +15,7 @@
     <string name="shizuku_sum_missing">Not installed</string>
     <string name="shizuku_sum_stopped">Not running · start it in Shizuku</string>
     <string name="shizuku_sum_old">Too old · update Shizuku</string>
-    <string name="shizuku_sum_denied">Media Control isn\'t allowed yet</string>
+    <string name="shizuku_sum_denied">Backbeat isn\'t allowed yet</string>
     <string name="rear_title">Rear screen</string>
     <string name="rear_sum_found">Display %1$d · %2$d × %3$d</string>
     <string name="rear_sum_missing">Not found · choose a display</string>
@@ -69,7 +69,7 @@
     <string name="toast_move_refused">HyperOS refused the move · see Diagnostic</string>
 
     <!-- Rear player -->
-    <string name="np_brand">MEDIA CONTROL</string>
+    <string name="np_brand" translatable="false">BACKBEAT</string>
     <string name="np_access_needed">Access needed</string>
     <string name="np_access_hint">Allow notification access in the app</string>
     <string name="np_nothing">Nothing playing</string>

@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "MediaControl"
+rootProject.name = "Backbeat"
 include(":app")

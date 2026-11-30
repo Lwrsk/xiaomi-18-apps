@@ -36,6 +36,12 @@ private val TEXT = 0xFFF2F6FF.toInt()
 private val LILAC = 0xFFB9A6FF.toInt()
 private val DIM = 0xFF7C86B8.toInt()
 
+// A camera lens, for the preview: dark glass rings.
+private val LENS_COLORS = intArrayOf(
+    0xFF04050A.toInt(), 0xFF0A0D16.toInt(), 0xFF1B2030.toInt(), 0xFF090B12.toInt(), 0xFF2B3140.toInt(), 0xFF101218.toInt(),
+)
+private val LENS_STOPS = floatArrayOf(0f, 0.55f, 0.66f, 0.76f, 0.88f, 1f)
+
 private fun withAlpha(color: Int, alpha: Int): Int = (color and 0x00FFFFFF) or (alpha.coerceIn(0, 255) shl 24)
 
 /**
@@ -66,6 +72,19 @@ class NeonPlayerView @JvmOverloads constructor(
     var onModeChanged: ((Mode) -> Unit)? = null
     var longPressAction: (() -> Unit)? = null
 
+    /**
+     * The camera areas, in a [sourceWidth] × [sourceHeight] picture of the screen this view shows
+     * (scaled to the view). [drawGlass]: draw the lenses too, for the preview in the app.
+     */
+    fun setCamera(rects: List<RectF>, sourceWidth: Int, sourceHeight: Int, drawGlass: Boolean) {
+        cameraSource = rects
+        cameraSourceW = sourceWidth
+        cameraSourceH = sourceHeight
+        drawLensGlass = drawGlass
+        if (width > 0 && height > 0) layoutFor(width.toFloat(), height.toFloat())
+        invalidate()
+    }
+
     private var st = MediaHub.State()
     private val hubListener: (MediaHub.State) -> Unit = { s ->
         st = s
@@ -78,8 +97,12 @@ class NeonPlayerView @JvmOverloads constructor(
     private var artCx = 0f
     private var artCy = 0f
     private var ringBase = 0f
-    private var infoL = 0f
-    private var infoR = 0f
+    private var artPulse = 0f // how far the rings round the cover may travel
+    private val content = RectF() // the screen minus the camera and the rounded corners
+    private var textL = 0f
+    private var textR = 0f
+    private var barL = 0f
+    private var barR = 0f
     private var yApp = 0f
     private var yTitle = 0f
     private var yArtist = 0f
@@ -106,6 +129,19 @@ class NeonPlayerView @JvmOverloads constructor(
     private var pillShader: Shader? = null
     private var artShader: BitmapShader? = null
     private var artShaderBitmap: Bitmap? = null
+
+    // Camera lenses on the rear display: the player keeps clear of them and rings them in neon.
+    private var cameraSource: List<RectF> = emptyList()
+    private var cameraSourceW = 0
+    private var cameraSourceH = 0
+    private var drawLensGlass = false
+    private val lenses = mutableListOf<FloatArray>() // cx, cy, r in view pixels
+    private val lensAuras = mutableListOf<Shader>()
+    private val lensGlass = mutableListOf<Shader>()
+    private var camL = 0f
+    private var camT = 0f
+    private var camR = 0f
+    private var camB = 0f
 
     // Animation.
     private var energy = 0f
@@ -185,63 +221,119 @@ class NeonPlayerView @JvmOverloads constructor(
     private fun layoutFor(w: Float, h: Float) {
         if (w <= 0f || h <= 0f) return
         u = min(w, h) / 100f
-        val pad = u * 9f // the rear display has big rounded corners
-        val boxTop: Float
-        val boxBottom: Float
-        if (w > h * 1.05f) {
-            val side = min(h - 2f * pad, w * 0.34f)
-            val left = pad + u * 2f
-            artRect.set(left, (h - side) / 2f, left + side, (h + side) / 2f)
-            infoL = artRect.right + u * 13f
-            infoR = w - pad
-            boxTop = pad
-            boxBottom = h - pad
+        computeCamera(w, h)
+
+        // Content area: clear of the camera, and of the big rounded corners elsewhere.
+        val pad = u * 7f
+        val near = u * 6f
+        val cl = if (camL > 0f) camL + near else pad + u * 2f
+        val ct = if (camT > 0f) camT + near else pad
+        val cr = w - if (camR > 0f) camR + near else pad + u * 2f
+        val cb = h - if (camB > 0f) camB + near else pad
+        content.set(cl, ct, cr, cb)
+        val cw = content.width()
+        val ch = content.height()
+        val ctrlY: Float
+        val ctrlCx: Float
+        val rSide: Float
+
+        if (cw >= ch * 1.45f) {
+            // Wide: the cover on the left, everything else in a column on its right.
+            val side = min(ch, cw * 0.36f)
+            artRect.set(cl + u * 2f, content.centerY() - side / 2f, cl + u * 2f + side, content.centerY() + side / 2f)
+            textL = artRect.right + u * 13f
+            textR = cr
+            barL = textL
+            barR = cr
+            val k = min(ch, (textR - textL) * 0.9f)
+            sApp = k * 0.065f
+            sTitle = k * 0.115f
+            sArtist = k * 0.08f
+            sTimes = k * 0.06f
+            yApp = ct + ch * 0.10f
+            yTitle = ct + ch * 0.29f
+            yArtist = ct + ch * 0.43f
+            yBar = ct + ch * 0.56f
+            yTimes = ct + ch * 0.67f
+            ctrlY = ct + ch * 0.86f
+            rPlay = k * 0.125f
+            rSide = k * 0.085f
+            ctrlCx = (textL + textR) / 2f
+            artPulse = u * 12f
+        } else if (cw >= ch * 0.8f) {
+            // Squarish (beside the lenses): cover and titles on top, progress and controls below.
+            val k = min(cw, ch)
+            val side = min(ch * 0.4f, cw * 0.36f)
+            artRect.set(cl, ct + ch * 0.02f, cl + side, ct + ch * 0.02f + side)
+            textL = artRect.right + u * 5f
+            textR = cr
+            barL = cl
+            barR = cr
+            sApp = k * 0.058f
+            sTitle = k * 0.1f
+            sArtist = k * 0.07f
+            sTimes = k * 0.055f
+            yApp = artRect.top + side * 0.27f
+            yTitle = artRect.top + side * 0.6f
+            yArtist = artRect.top + side * 0.88f
+            yBar = ct + ch * 0.57f
+            yTimes = ct + ch * 0.675f
+            ctrlY = ct + ch * 0.85f
+            rPlay = k * 0.115f
+            rSide = k * 0.08f
+            ctrlCx = content.centerX()
+            artPulse = u * 3f
         } else {
-            val side = min(w - 2f * pad, h * 0.40f)
-            val top = pad + u * 2f
-            artRect.set((w - side) / 2f, top, (w + side) / 2f, top + side)
-            infoL = pad
-            infoR = w - pad
-            boxTop = artRect.bottom + u * 13f
-            boxBottom = h - pad
+            // Tall: the cover centred on top.
+            val side = min(cw, ch * 0.40f)
+            artRect.set(content.centerX() - side / 2f, ct + u * 2f, content.centerX() + side / 2f, ct + u * 2f + side)
+            textL = cl
+            textR = cr
+            barL = cl
+            barR = cr
+            val top = artRect.bottom + u * 10f
+            val bh = cb - top
+            val k = min(bh, cw * 0.9f)
+            sApp = k * 0.065f
+            sTitle = k * 0.115f
+            sArtist = k * 0.08f
+            sTimes = k * 0.06f
+            yApp = top + bh * 0.10f
+            yTitle = top + bh * 0.29f
+            yArtist = top + bh * 0.43f
+            yBar = top + bh * 0.56f
+            yTimes = top + bh * 0.67f
+            ctrlY = top + bh * 0.86f
+            rPlay = k * 0.125f
+            rSide = k * 0.085f
+            ctrlCx = content.centerX()
+            artPulse = u * 8f
         }
+        // With the lenses ringed, the cover keeps a quieter halo.
+        if (lenses.isNotEmpty()) artPulse = 0f
         artCx = artRect.centerX()
         artCy = artRect.centerY()
         ringBase = artRect.width() / 2f + u * 1.5f
 
-        val bh = boxBottom - boxTop
-        val k = min(bh, (infoR - infoL) * 0.9f)
-        sApp = k * 0.065f
-        sTitle = k * 0.115f
-        sArtist = k * 0.08f
-        sTimes = k * 0.06f
-        yApp = boxTop + bh * 0.10f
-        yTitle = boxTop + bh * 0.29f
-        yArtist = boxTop + bh * 0.43f
-        yBar = boxTop + bh * 0.56f
-        yTimes = boxTop + bh * 0.67f
-        val ctrlY = boxTop + bh * 0.86f
-        rPlay = k * 0.125f
-        val rSide = k * 0.085f
-        val cx = (infoL + infoR) / 2f
         val gap = rPlay + rSide + u * 6f
-        playRect.set(cx - rPlay, ctrlY - rPlay, cx + rPlay, ctrlY + rPlay)
-        prevRect.set(cx - gap - rSide, ctrlY - rSide, cx - gap + rSide, ctrlY + rSide)
-        nextRect.set(cx + gap - rSide, ctrlY - rSide, cx + gap + rSide, ctrlY + rSide)
-        barRect.set(infoL, yBar - u * 6f, infoR, yBar + u * 6f)
+        playRect.set(ctrlCx - rPlay, ctrlY - rPlay, ctrlCx + rPlay, ctrlY + rPlay)
+        prevRect.set(ctrlCx - gap - rSide, ctrlY - rSide, ctrlCx - gap + rSide, ctrlY + rSide)
+        nextRect.set(ctrlCx + gap - rSide, ctrlY - rSide, ctrlCx + gap + rSide, ctrlY + rSide)
+        barRect.set(barL, yBar - u * 6f, barR, yBar + u * 6f)
 
-        sTimer = min(h * 0.17f, w * 0.15f)
-        yTimer = h * 0.40f
+        // Badge view, in the content area too.
+        sTimer = min(ch * 0.2f, cw * 0.15f)
+        yTimer = ct + ch * 0.36f
         yTimerLabel = yTimer + sTimer * 0.48f
-        val pw = min(w - 2f * pad, w * 0.82f)
-        val ph = min(h * 0.24f, pw * 0.2f)
-        pillRect.set((w - pw) / 2f, h * 0.56f, (w + pw) / 2f, h * 0.56f + ph)
+        val pw = cw * 0.96f
+        val ph = min(ch * 0.26f, pw * 0.22f)
+        pillRect.set(content.centerX() - pw / 2f, ct + ch * 0.56f, content.centerX() + pw / 2f, ct + ch * 0.56f + ph)
 
         val stops = floatArrayOf(0f, 0.55f, 1f)
         val colors = intArrayOf(NAVY2, NAVY, BLACKISH)
         bgVisualizer = RadialGradient(artCx, artCy, max(w, h) * 0.9f, colors, stops, Shader.TileMode.CLAMP)
-        bgBadge = RadialGradient(w / 2f, h * 0.5f, max(w, h) * 0.8f, colors, stops, Shader.TileMode.CLAMP)
-        barShader = LinearGradient(infoL, 0f, infoR, 0f, CYAN, MAGENTA, Shader.TileMode.CLAMP)
+        bgBadge = RadialGradient(content.centerX(), content.centerY(), max(w, h) * 0.8f, colors, stops, Shader.TileMode.CLAMP)
+        barShader = LinearGradient(barL, 0f, barR, 0f, CYAN, MAGENTA, Shader.TileMode.CLAMP)
         playShader = LinearGradient(
             playRect.left, playRect.top, playRect.right, playRect.bottom, CYAN, VIOLET, Shader.TileMode.CLAMP,
         )
@@ -250,6 +342,61 @@ class NeonPlayerView @JvmOverloads constructor(
         )
         artShader = null
         artShaderBitmap = null
+    }
+
+    /** Scales the camera areas to the view, and finds the lenses in them. */
+    private fun computeCamera(w: Float, h: Float) {
+        lenses.clear()
+        lensAuras.clear()
+        lensGlass.clear()
+        camL = 0f
+        camT = 0f
+        camR = 0f
+        camB = 0f
+        if (cameraSource.isEmpty() || cameraSourceW <= 0 || cameraSourceH <= 0) return
+        val sx = w / cameraSourceW
+        val sy = h / cameraSourceH
+        for (src in cameraSource) {
+            val r = RectF(src.left * sx, src.top * sy, src.right * sx, src.bottom * sy)
+            if (r.width() <= 0f || r.height() <= 0f) continue
+            // Which edge the camera sits against, and how far it reaches in.
+            val dl = r.left
+            val dr = w - r.right
+            val dt = r.top
+            val db = h - r.bottom
+            when (minOf(dl, dr, dt, db)) {
+                dl -> camL = max(camL, r.right)
+                dr -> camR = max(camR, w - r.left)
+                dt -> camT = max(camT, r.bottom)
+                else -> camB = max(camB, h - r.top)
+            }
+            // A long strip holds two lenses side by side along it; anything squarer, one.
+            val long = max(r.width(), r.height())
+            val short = min(r.width(), r.height())
+            if (long > short * 1.6f) {
+                val gap = long * 0.06f
+                val d = min(short * 0.86f, (long - gap) / 2f * 0.94f)
+                val off = d / 2f + gap / 2f
+                if (r.height() >= r.width()) {
+                    lenses += floatArrayOf(r.centerX(), r.centerY() - off, d / 2f)
+                    lenses += floatArrayOf(r.centerX(), r.centerY() + off, d / 2f)
+                } else {
+                    lenses += floatArrayOf(r.centerX() - off, r.centerY(), d / 2f)
+                    lenses += floatArrayOf(r.centerX() + off, r.centerY(), d / 2f)
+                }
+            } else {
+                lenses += floatArrayOf(r.centerX(), r.centerY(), short * 0.43f)
+            }
+        }
+        for ((i, l) in lenses.withIndex()) {
+            val tint = if (i % 2 == 0) CYAN else MAGENTA
+            lensAuras += RadialGradient(
+                l[0], l[1], l[2] * 1.9f,
+                intArrayOf(withAlpha(tint, 0), withAlpha(tint, 0), withAlpha(tint, 110), withAlpha(tint, 0)),
+                floatArrayOf(0f, 0.5f, 0.56f, 1f), Shader.TileMode.CLAMP,
+            )
+            lensGlass += RadialGradient(l[0], l[1], l[2], LENS_COLORS, LENS_STOPS, Shader.TileMode.CLAMP)
+        }
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -278,6 +425,7 @@ class NeonPlayerView @JvmOverloads constructor(
     private fun drawVisualizer(c: Canvas, t: Float) {
         bg.shader = bgVisualizer
         c.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bg)
+        drawLenses(c, t)
         drawRings(c, t)
         val bmp = st.art
         if (st.active && bmp != null && !bmp.isRecycled) drawArtwork(c, bmp) else drawCassette(c, t)
@@ -295,19 +443,63 @@ class NeonPlayerView @JvmOverloads constructor(
         }
 
         val eqW = sApp * 1.6f
-        val eqL = infoR - eqW
+        val eqL = textR - eqW
         textStyle(sApp, CYAN, medium, withAlpha(CYAN, 170), u * 2f, 0.18f)
-        c.drawText(ellipsize(app, eqL - infoL - u * 3f), infoL, yApp, tp)
+        c.drawText(ellipsize(app, eqL - textL - u * 3f), textL, yApp, tp)
         drawEqualizer(c, eqL, yApp, eqW, sApp, t)
 
         textStyle(sTitle, TEXT, bold, withAlpha(MAGENTA, 150), u * 2.5f)
-        drawMarquee(c, title, infoL, infoR, yTitle, t)
+        drawMarquee(c, title, textL, textR, yTitle, t)
 
         textStyle(sArtist, LILAC, regular)
-        c.drawText(ellipsize(sub, infoR - infoL), infoL, yArtist, tp)
+        c.drawText(ellipsize(sub, textR - textL), textL, yArtist, tp)
 
         drawProgress(c)
         drawControls(c)
+    }
+
+    /**
+     * The camera lenses, ringed in neon: a glow, a steady rim, and soundwave rings that pulse out
+     * of each lens with the music. In the app's preview the lenses themselves are drawn too.
+     */
+    private fun drawLenses(c: Canvas, t: Float) {
+        if (lenses.isEmpty()) return
+        val colors = intArrayOf(CYAN, MAGENTA, VIOLET)
+        for ((i, l) in lenses.withIndex()) {
+            val cx = l[0]
+            val cy = l[1]
+            val r = l[2]
+            fill.shader = lensAuras[i]
+            fill.alpha = (70 + 185 * energy * (0.6f + 0.4f * wave(t, i + 11))).toInt().coerceIn(0, 255)
+            c.drawCircle(cx, cy, r * 1.9f, fill)
+            fill.shader = null
+            fill.alpha = 255
+            if (drawLensGlass) {
+                fill.shader = lensGlass[i]
+                c.drawCircle(cx, cy, r, fill)
+                fill.shader = null
+                fill.color = 0x664A5B80
+                c.drawCircle(cx - r * 0.3f, cy - r * 0.32f, r * 0.16f, fill)
+            }
+            val rim = if (i % 2 == 0) CYAN else MAGENTA
+            stroke.shader = null
+            stroke.strokeWidth = u * 0.6f
+            stroke.color = withAlpha(rim, 120 + (110 * energy).toInt())
+            stroke.setShadowLayer(u * 3f, 0f, 0f, rim)
+            c.drawCircle(cx, cy, r + u * 1.2f, stroke)
+            for (k in 0 until 3) {
+                val phase = (t * 0.5f + k / 3f + i * 0.17f) % 1f
+                val reach = u * (3f + 3f * wave(t, k + i * 5))
+                val rr = r + u * 1.6f + phase * reach * (0.35f + 0.65f * energy)
+                val a = ((1f - phase) * (30f + 190f * energy)).toInt()
+                val col = colors[(k + i) % 3]
+                stroke.strokeWidth = u * (0.35f + 0.8f * (1f - phase))
+                stroke.color = withAlpha(col, a)
+                stroke.setShadowLayer(u * 2.5f, 0f, 0f, withAlpha(col, a))
+                c.drawCircle(cx, cy, rr, stroke)
+            }
+        }
+        stroke.clearShadowLayer()
     }
 
     private fun drawRings(c: Canvas, t: Float) {
@@ -317,10 +509,10 @@ class NeonPlayerView @JvmOverloads constructor(
         stroke.setShadowLayer(u * 3f, 0f, 0f, CYAN)
         c.drawCircle(artCx, artCy, ringBase, stroke)
         val colors = intArrayOf(CYAN, MAGENTA, VIOLET)
-        for (i in 0 until 3) {
+        for (i in 0 until if (artPulse > 0f) 3 else 0) {
             val phase = (t * 0.45f + i / 3f) % 1f
-            val amp = 7f + 5f * wave(t, i + 7)
-            val r = ringBase + phase * u * amp * (0.4f + 0.6f * energy)
+            val amp = 0.6f + 0.4f * wave(t, i + 7)
+            val r = ringBase + phase * artPulse * amp * (0.4f + 0.6f * energy)
             val a = ((1f - phase) * (35f + 180f * energy)).toInt()
             stroke.strokeWidth = u * (0.4f + 0.9f * (1f - phase))
             stroke.color = withAlpha(colors[i], a)
@@ -433,13 +625,13 @@ class NeonPlayerView @JvmOverloads constructor(
         stroke.clearShadowLayer()
         stroke.strokeWidth = u * 1.1f
         stroke.color = withAlpha(DIM, 80)
-        c.drawLine(infoL, yBar, infoR, yBar, stroke)
+        c.drawLine(barL, yBar, barR, yBar, stroke)
         if (st.active && dur > 0L) {
             val f = (pos.toFloat() / dur).coerceIn(0f, 1f)
-            val x = infoL + (infoR - infoL) * f
+            val x = barL + (barR - barL) * f
             stroke.shader = barShader
             stroke.color = Color.WHITE
-            c.drawLine(infoL, yBar, max(infoL + 0.5f, x), yBar, stroke)
+            c.drawLine(barL, yBar, max(barL + 0.5f, x), yBar, stroke)
             stroke.shader = null
             fill.shader = null
             fill.color = TEXT
@@ -448,17 +640,17 @@ class NeonPlayerView @JvmOverloads constructor(
             fill.clearShadowLayer()
         }
         textStyle(sTimes, DIM, regular)
-        c.drawText(if (st.active) fmt(pos) else "--:--", infoL, yTimes, tp)
+        c.drawText(if (st.active) fmt(pos) else "--:--", barL, yTimes, tp)
         textStyle(sTimes, DIM, regular, align = Paint.Align.RIGHT)
         val right = when {
             st.active && dur > 0L -> fmt(dur)
             st.active -> strLive
             else -> "--:--"
         }
-        c.drawText(right, infoR, yTimes, tp)
+        c.drawText(right, barR, yTimes, tp)
         if (st.active) {
             textStyle(sTimes, withAlpha(CYAN, 210), medium, align = Paint.Align.CENTER)
-            c.drawText("⏱ " + fmt(MediaHub.sessionPlayMs()), (infoL + infoR) / 2f, yTimes, tp)
+            c.drawText("⏱ " + fmt(MediaHub.sessionPlayMs()), (barL + barR) / 2f, yTimes, tp)
         }
         tp.textAlign = Paint.Align.LEFT
     }
@@ -518,6 +710,7 @@ class NeonPlayerView @JvmOverloads constructor(
         val h = height.toFloat()
         bg.shader = bgBadge
         c.drawRect(0f, 0f, w, h, bg)
+        drawLenses(c, t)
 
         textStyle(sTimer, CYAN, bold, withAlpha(CYAN, 170), u * (3f + 2f * energy), 0.02f, Paint.Align.CENTER)
         c.drawText(fmtLong(MediaHub.sessionPlayMs()), w / 2f, yTimer, tp)

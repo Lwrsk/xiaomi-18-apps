@@ -19,6 +19,7 @@ object RearDisplays {
         val height: Int,
         val flags: Int,
         val state: Int = Display.STATE_UNKNOWN,
+        val cutout: String = "",
     ) {
         val isPrivate: Boolean get() = (flags and Display.FLAG_PRIVATE) != 0
 
@@ -35,7 +36,8 @@ object RearDisplays {
                 Display.STATE_DOZE, Display.STATE_DOZE_SUSPEND -> "veille"
                 else -> "état $state"
             }
-            return "#$id  $name  ${width}×$height  $power" + if (tags.isEmpty()) "" else "  [${tags.joinToString()}]"
+            val base = "#$id  $name  ${width}×$height  $power" + if (tags.isEmpty()) "" else "  [${tags.joinToString()}]"
+            return if (cutout.isEmpty()) base else "$base\n    découpe : $cutout"
         }
     }
 
@@ -45,7 +47,8 @@ object RearDisplays {
         return dm.displays.map { d ->
             val m = DisplayMetrics()
             d.getRealMetrics(m)
-            Info(d.displayId, d.name ?: "?", m.widthPixels, m.heightPixels, d.flags, d.state)
+            val cutout = d.cutout?.boundingRects.orEmpty().joinToString { it.toShortString() }
+            Info(d.displayId, d.name ?: "?", m.widthPixels, m.heightPixels, d.flags, d.state, cutout)
         }
     }
 

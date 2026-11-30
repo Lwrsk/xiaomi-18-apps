@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Themed icon (Android 13+): the same shapes in one colour. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M75.45,36 A28,28 0 0,1 75.45,72 M32.55,72 A28,28 0 0,1 32.55,36 M69.32,41.14 A20,20 0 0,1 69.32,66.86 M38.68,66.86 A20,20 0 0,1 38.68,41.14"
+        android:strokeWidth="3"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,41 A13,13 0 1,1 53.99,41 Z"
+        android:strokeWidth="2.5"
+        android:strokeColor="#FFFFFFFF" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M50.5,48 Q50.5,46.6 51.7,47.3 L60.3,52.7 Q61.4,53.4 60.3,54.1 L51.7,59.5 Q50.5,60.2 50.5,58.8 Z" />
+</vector>

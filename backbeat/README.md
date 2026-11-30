@@ -1,8 +1,9 @@
-# Media Control — lecteur néon pour l'écran arrière
+# Backbeat — ta musique au dos
 
 App Android perso pour le **Xiaomi 18 Pro Max** : un lecteur néon sur l'écran arrière qui pilote **n'importe quelle lecture en cours** (Brave/YouTube, Spotify, VLC, Netflix…), comme l'île dynamique sur l'écran principal.
 
-- **Vue visualiseur** : la pochette ou une cassette holographique flottante entourée d'anneaux d'ondes qui pulsent, le titre (défile s'il est trop long), la barre de progression (touchable), précédent / lecture / suivant. Quand l'app ne gère pas « suivant » (souvent le cas d'une vidéo seule dans Brave), les boutons deviennent **−10 / +10 s**.
+- **Autour des objectifs** : le lecteur se place à côté des deux objectifs photo de l'écran arrière et les entoure d'anneaux néon qui pulsent avec la musique.
+- **Vue visualiseur** : la pochette (ou une cassette holographique flottante), le titre (défile s'il est trop long), la barre de progression (touchable), précédent / lecture / suivant. Quand l'app ne gère pas « suivant » (souvent le cas d'une vidéo seule dans Brave), les boutons deviennent **−10 / +10 s**.
 - **Vue badge** : le compteur de **lecture continue** (il se met en pause avec le média et repart de zéro après 5 min de pause), le nombre de médias lus, et une pastille lecture/pause.
 - **Gestes** : toucher le fond pour passer d'une vue à l'autre · glisser ← → : ±10 s · **appui long : fermer** (l'écran Xiaomi revient).
 
@@ -19,11 +20,11 @@ Les GenAI Apps de Xiaomi n'ont accès à aucune autre app, et HyperOS n'autorise
 ## 1. Récupérer l'APK
 
 **Le plus simple** : depuis le téléphone, télécharge
-[MediaControl.apk](https://github.com/Lwrsk/xiaomi-18-apps/releases/download/media-control-latest/MediaControl.apk).
-GitHub Actions le recompile à chaque push sur `main` (workflow `.github/workflows/media-control.yml`). Les versions sont signées avec la même clé d'une compilation à l'autre, donc une nouvelle version s'installe par-dessus l'ancienne sans perdre les autorisations.
+[Backbeat.apk](https://github.com/Lwrsk/xiaomi-18-apps/releases/download/backbeat-latest/Backbeat.apk).
+GitHub Actions le recompile à chaque push sur `main` (workflow `.github/workflows/backbeat.yml`). Les versions sont signées avec la même clé d'une compilation à l'autre, donc une nouvelle version s'installe par-dessus l'ancienne sans perdre les autorisations.
 
 **Ou avec Android Studio (Windows)**
-1. Ouvre le dossier `media-control` dans Android Studio et laisse Gradle se synchroniser.
+1. Ouvre le dossier `backbeat` dans Android Studio et laisse Gradle se synchroniser.
 2. Menu **Build → Build App Bundle(s) / APK(s) → Build APK(s)**.
 3. L'APK se trouve dans `app/build/outputs/apk/debug/app-debug.apk` (signé avec ta propre clé de debug : désinstalle la version GitHub avant de l'installer).
 
@@ -31,7 +32,7 @@ GitHub Actions le recompile à chaque push sur `main` (workflow `.github/workflo
 
 1. Installe l'APK (autorise l'installation depuis ton navigateur ou ton gestionnaire de fichiers).
 2. Installe **Shizuku** (Play Store), puis démarre-le via **Débogage sans fil** en suivant ses instructions (Options pour les développeurs activées, Wi-Fi requis). Il faudra le relancer après chaque redémarrage du téléphone.
-3. Ouvre **Media Control** :
+3. Ouvre **Backbeat** :
    - **Configuration → Shizuku** (accepte la demande de Shizuku) ;
    - **Configuration → Accès aux notifications** : avec Shizuku prêt, un tap suffit. Sans Shizuku, Android peut griser l'option pour une app installée à la main : *Infos de l'appli → ⋮ → Autoriser les paramètres restreints*.
 4. Dans Brave, active la **lecture en arrière-plan**, sinon la vidéo se coupe quand tu changes d'app ou que l'écran s'éteint.

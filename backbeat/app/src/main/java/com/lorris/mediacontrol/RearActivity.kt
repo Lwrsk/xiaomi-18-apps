@@ -118,6 +118,13 @@ class RearActivity : Activity() {
             AppLog.i("Appui long : fermeture du lecteur")
             finish()
         }
+        val d = display
+        if (onRear && d != null) {
+            // Keep clear of the camera lenses, and ring them in neon.
+            val camera = RearCamera.current(d)
+            view.setCamera(camera.rects, camera.width, camera.height, drawGlass = false)
+            AppLog.i("Objectifs au dos : ${RearCamera.describe(camera)}")
+        }
         setContentView(view)
         window.insetsController?.let {
             it.hide(WindowInsets.Type.systemBars())

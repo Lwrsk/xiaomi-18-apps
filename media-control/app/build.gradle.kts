@@ -17,6 +17,20 @@ android {
         versionName = "0.1"
     }
 
+    signingConfigs {
+        getByName("debug") {
+            // On GitHub Actions, a debug key kept from one build to the next (see the workflow),
+            // so each new APK installs over the previous one.
+            val ciKeystore = System.getenv("MC_DEBUG_KEYSTORE")?.let { file(it) }
+            if (ciKeystore != null && ciKeystore.exists()) {
+                storeFile = ciKeystore
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
+    }
+
     buildTypes {
         release {
             // R8 stays off: Shizuku's newProcess is called by reflection.

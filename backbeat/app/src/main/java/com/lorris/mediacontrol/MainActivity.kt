@@ -63,10 +63,11 @@ class MainActivity : Activity() {
     private val colorOnAccent by lazy { getColor(R.color.hyper_on_accent) }
     private val colorSecondary by lazy { getColor(R.color.hyper_secondary) }
     private val colorPress by lazy { getColor(R.color.hyper_press) }
+    private val colorSegmentOn by lazy { getColor(R.color.hyper_segment_on) }
     private val medium by lazy { Typeface.create(Typeface.DEFAULT, 500, false) }
     private val semibold by lazy { Typeface.create(Typeface.DEFAULT, 600, false) }
 
-    private lateinit var preview: AuraPlayerView
+    private lateinit var preview: RearPlayerView
     private lateinit var notifRow: Row
     private lateinit var shizukuRow: Row
     private lateinit var rearRow: Row
@@ -74,6 +75,8 @@ class MainActivity : Activity() {
     private lateinit var diagCard: View
     private lateinit var displaysView: TextView
     private lateinit var logView: TextView
+    private val styleButtons = mutableListOf<Pair<Prefs.Style, TextView>>()
+    private val swatchViews = mutableListOf<Pair<Int?, SwatchView>>()
 
     private val binderReceived = Shizuku.OnBinderReceivedListener { main.post { refreshStatus() } }
     private val binderDead = Shizuku.OnBinderDeadListener { main.post { refreshStatus() } }
@@ -158,7 +161,7 @@ class MainActivity : Activity() {
             }
         }
         frame.clipToOutline = true
-        preview = AuraPlayerView(this)
+        preview = RearPlayerView(this)
         frame.addView(preview, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         updatePreviewCamera()
         previewCard.addView(frame)
@@ -179,6 +182,18 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(0, dp(50), 1f).apply { marginStart = dp(10) },
         )
         col.addView(actions, margins(start = 14, top = 14, end = 14))
+
+        // Appearance: style and colour of the player on the back.
+        col.addView(sectionHeader(getString(R.string.section_appearance)))
+        val look = card()
+        look.setPadding(dp(20), dp(16), dp(20), dp(18))
+        look.addView(text(getString(R.string.style_title), 16f, colorText))
+        look.addView(styleSelector(), margins(top = 12))
+        look.addView(text(getString(R.string.color_title), 16f, colorText), margins(top = 20))
+        look.addView(text(getString(R.string.color_auto_sum), 12.5f, colorSummary), margins(top = 2))
+        look.addView(colorSelector(), margins(top = 10))
+        col.addView(look, margins(start = 14, end = 14))
+        updateLook()
 
         // Setup.
         col.addView(sectionHeader(getString(R.string.section_setup)))
@@ -235,6 +250,82 @@ class MainActivity : Activity() {
         val display = getSystemService(DisplayManager::class.java)?.getDisplay(id) ?: return
         val camera = RearCamera.natural(display)
         preview.setCamera(camera.rects, camera.width, camera.height, drawGlass = true)
+    }
+
+    /** HyperOS-style segmented control: Aura · Graphite · Chrono. */
+    private fun styleSelector(): View {
+        val track = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(dp(3), dp(3), dp(3), dp(3))
+            background = GradientDrawable().apply {
+                setColor(colorSecondary)
+                cornerRadius = dp(14).toFloat()
+            }
+        }
+        val choices = listOf(
+            Prefs.Style.AURA to R.string.style_aura,
+            Prefs.Style.GRAPHITE to R.string.style_graphite,
+            Prefs.Style.CHRONO to R.string.style_chrono,
+        )
+        for ((choice, label) in choices) {
+            val button = text(getString(label), 14f, colorText, medium)
+            button.gravity = Gravity.CENTER
+            button.isClickable = true
+            button.setOnClickListener {
+                Prefs.setStyle(this, choice)
+                updateLook()
+            }
+            styleButtons += choice to button
+            track.addView(button, LinearLayout.LayoutParams(0, dp(38), 1f))
+        }
+        return track
+    }
+
+    /** Auto and the fixed accents, as round swatches. */
+    private fun colorSelector(): View {
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val options: List<Int?> = listOf<Int?>(null) + Prefs.ACCENTS.toList()
+        val names = listOf(
+            R.string.color_auto, R.string.color_amber, R.string.color_red, R.string.color_blue,
+            R.string.color_green, R.string.color_champagne, R.string.color_silver,
+        )
+        for ((i, option) in options.withIndex()) {
+            val swatch = SwatchView(this, option, colorAccent)
+            swatch.contentDescription = getString(names[i])
+            swatch.isClickable = true
+            swatch.setOnClickListener {
+                Prefs.setAccent(this, option)
+                updateLook()
+            }
+            swatchViews += option to swatch
+            val cell = FrameLayout(this)
+            cell.addView(
+                swatch,
+                FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER),
+            )
+            row.addView(cell, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        }
+        return row
+    }
+
+    /** Shows the chosen style and colour. The player picks the change up by itself. */
+    private fun updateLook() {
+        val style = Prefs.style(this)
+        for ((choice, button) in styleButtons) {
+            val on = choice == style
+            button.background = if (on) {
+                GradientDrawable().apply {
+                    setColor(colorSegmentOn)
+                    cornerRadius = dp(11).toFloat()
+                }
+            } else {
+                null
+            }
+            button.setTextColor(if (on) colorText else colorSummary)
+            button.typeface = if (on) semibold else Typeface.DEFAULT
+        }
+        val accent = Prefs.accent(this)
+        for ((option, swatch) in swatchViews) swatch.isChosen = option == accent
     }
 
     private fun applySystemBarStyle() {

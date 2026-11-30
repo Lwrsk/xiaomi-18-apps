@@ -15,5 +15,6 @@
     <color name="hyper_secondary">#FFEDEDED</color>
     <color name="hyper_press">#14000000</color>
     <color name="hyper_switch_off">#FFE1E1E1</color>
+    <color name="hyper_segment_on">#FFFFFFFF</color>
     <color name="hyper_preview_frame">#FF0A0A0A</color>
 </resources>

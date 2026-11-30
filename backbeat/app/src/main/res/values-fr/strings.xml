@@ -5,6 +5,16 @@
     <string name="action_send">Afficher au dos</string>
     <string name="action_bring_back">Ramener</string>
 
+    <string name="section_appearance">Apparence</string>
+    <string name="style_title">Style</string>
+    <string name="color_title">Couleur</string>
+    <string name="color_auto_sum">Auto prend la couleur de la pochette ou de la vidéo</string>
+    <string name="color_amber">Ambre</string>
+    <string name="color_red">Rouge</string>
+    <string name="color_blue">Bleu</string>
+    <string name="color_green">Vert</string>
+    <string name="color_silver">Argent</string>
+
     <string name="section_setup">Configuration</string>
     <string name="notif_title">Accès aux notifications</string>
     <string name="notif_sum_on">Lit seulement la lecture en cours (Brave, Spotify, VLC…)</string>
@@ -69,5 +79,6 @@
     <string name="np_access_hint">Autorise l\'accès aux notifications dans l\'app</string>
     <string name="np_nothing">Aucune lecture</string>
     <string name="np_nothing_hint">Lance une vidéo ou de la musique</string>
+    <string name="np_playing">En lecture</string>
     <string name="np_live">EN DIRECT</string>
 </resources>

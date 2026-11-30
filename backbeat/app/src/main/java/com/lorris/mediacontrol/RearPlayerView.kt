@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Canvas
@@ -33,10 +34,8 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-private val BASE_BG = 0xFF0B0A09.toInt()
-private val DEFAULT_TINT = 0xFFC8894A.toInt()
-private val NEUTRAL_TINT = 0xFFA8A29A.toInt()
 private val INK = 0xFF16110C.toInt()
+private val NEUTRAL_TINT = 0xFFA8A29A.toInt()
 
 // A camera lens, for the preview in the app: dark glass rings.
 private val LENS_COLORS = intArrayOf(
@@ -48,12 +47,12 @@ private val LENS_STOPS = floatArrayOf(0f, 0.55f, 0.66f, 0.76f, 0.88f, 1f)
 private fun alpha(color: Int, a: Float): Int = (color and 0x00FFFFFF) or ((a.coerceIn(0f, 1f) * 255).toInt() shl 24)
 
 /**
- * The rear screen player, design "Aura": the background takes the cover's colour, the cover and
- * titles sit beside the camera, and the controls are in a frosted bar. The ring round the top
- * lens is the track's progress (drag it to seek); the ring round the bottom lens is the volume
- * (drag it like a dial).
+ * The player on the rear screen, in the style and colour chosen in the app (Aura, Graphite or
+ * Chrono; Auto takes the colour of the cover or video). In every style the ring round the top
+ * lens is the track's progress (drag it to seek) and the ring round the bottom lens is the
+ * volume (drag it like a dial).
  */
-class AuraPlayerView @JvmOverloads constructor(
+class RearPlayerView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
 ) : View(context, attrs) {
@@ -62,6 +61,19 @@ class AuraPlayerView @JvmOverloads constructor(
 
     private var st = MediaHub.State()
     private val hubListener: (MediaHub.State) -> Unit = { s -> onState(s) }
+
+    // Look, from the app's settings.
+    private var style = Prefs.style(context)
+    private var accentChoice: Int? = Prefs.accent(context)
+    private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == Prefs.STYLE || key == Prefs.ACCENT) {
+            style = Prefs.style(context)
+            accentChoice = Prefs.accent(context)
+            accent = resolveAccent()
+            if (width > 0 && height > 0) layoutFor(width.toFloat(), height.toFloat())
+            invalidate()
+        }
+    }
 
     // Camera lenses.
     private var cameraSource: List<RectF> = emptyList()
@@ -75,7 +87,7 @@ class AuraPlayerView @JvmOverloads constructor(
     private var camR = 0f
     private var camB = 0f
 
-    // Geometry.
+    // Geometry (each style sets what it uses).
     private var u = 1f
     private val content = RectF()
     private val coverRect = RectF()
@@ -85,6 +97,8 @@ class AuraPlayerView @JvmOverloads constructor(
     private var chipTop = 0f
     private var chipH = 0f
     private var sChip = 0f
+    private var yLabel = 0f
+    private var sLabel = 0f
     private var sTitle = 0f
     private var sArtist = 0f
     private var sTimes = 0f
@@ -94,19 +108,20 @@ class AuraPlayerView @JvmOverloads constructor(
     private var barRadius = 0f
     private var barPadX = 0f
     private var yTimes = 0f
+    private var sBig = 0f
+    private var yBig = 0f
+    private var yHair = 0f
     private val playRect = RectF()
     private val prevRect = RectF()
     private val nextRect = RectF()
     private var ringOffset = 0f
     private var ringWidth = 0f
 
-    // Colour taken from the cover.
-    private var tint = DEFAULT_TINT
+    // Colour.
+    private var coverTint: Int? = null
     private var tintFor: Bitmap? = null
     private var tintChecked = false
-    private var glowShader: Shader? = null
-    private var shadeShader: Shader? = null
-    private var placeholderShader: Shader? = null
+    private var accent = resolveAccent()
     private var coverShader: BitmapShader? = null
     private var coverShaderFor: Bitmap? = null
 
@@ -147,12 +162,17 @@ class AuraPlayerView @JvmOverloads constructor(
     private val bold = Typeface.create(Typeface.DEFAULT, 700, false)
     private val semibold = Typeface.create(Typeface.DEFAULT, 600, false)
     private val medium = Typeface.create(Typeface.DEFAULT, 500, false)
+    private val regular = Typeface.create(Typeface.DEFAULT, 400, false)
+    private val light = Typeface.create(Typeface.DEFAULT, 300, false)
+    private val thin = Typeface.create(Typeface.DEFAULT, 200, false)
+    private val serifItalic = Typeface.create(Typeface.create(Typeface.SERIF, Typeface.ITALIC), 500, true)
 
     private val strAccessNeeded = context.getString(R.string.np_access_needed)
     private val strAccessHint = context.getString(R.string.np_access_hint)
     private val strNothing = context.getString(R.string.np_nothing)
     private val strNothingHint = context.getString(R.string.np_nothing_hint)
     private val strLive = context.getString(R.string.np_live)
+    private val strPlaying = context.getString(R.string.np_playing)
 
     private val gestures = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
         override fun onDown(e: MotionEvent): Boolean = true
@@ -193,6 +213,9 @@ class AuraPlayerView @JvmOverloads constructor(
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
+        Prefs.shared(context).registerOnSharedPreferenceChangeListener(prefsListener)
+        style = Prefs.style(context)
+        accentChoice = Prefs.accent(context)
         MediaHub.addListener(context, hubListener)
         readVolume()
         try {
@@ -206,6 +229,7 @@ class AuraPlayerView @JvmOverloads constructor(
     }
 
     override fun onDetachedFromWindow() {
+        Prefs.shared(context).unregisterOnSharedPreferenceChangeListener(prefsListener)
         MediaHub.removeListener(hubListener)
         if (receiverRegistered) {
             try {
@@ -221,7 +245,12 @@ class AuraPlayerView @JvmOverloads constructor(
     private fun onState(s: MediaHub.State) {
         st = s
         val art = s.art?.takeIf { !it.isRecycled }
-        if (art !== tintFor || !tintChecked) updateTint(art)
+        if (art !== tintFor || !tintChecked) {
+            tintFor = art
+            tintChecked = true
+            coverTint = art?.let { extractTint(it) }
+            accent = resolveAccent()
+        }
         invalidate()
     }
 
@@ -233,14 +262,34 @@ class AuraPlayerView @JvmOverloads constructor(
 
     // Colour
 
-    private fun updateTint(art: Bitmap?) {
-        tintFor = art
-        tintChecked = true
-        tint = if (art != null) extractTint(art) else DEFAULT_TINT
-        rebuildShaders()
+    /** The accent: the chosen colour, or (Auto) the cover's, softened to suit the style. */
+    private fun resolveAccent(): Int {
+        accentChoice?.let { return it }
+        val tint = coverTint
+        return when (style) {
+            Prefs.Style.AURA -> tint ?: 0xFFC8894A.toInt()
+            Prefs.Style.GRAPHITE -> tint ?: 0xFFF5F5F7.toInt()
+            Prefs.Style.CHRONO -> tint?.let { soften(it) } ?: 0xFFCDB38A.toInt()
+        }
     }
 
-    /** The cover's main colour, made deep and soft enough to light the background. */
+    /** A paler, quieter version of [c], for Chrono's metal-like accents. */
+    private fun soften(c: Int): Int {
+        val hsv = FloatArray(3)
+        Color.colorToHSV(c, hsv)
+        hsv[1] = min(hsv[1] * 0.55f, 0.42f)
+        hsv[2] = 0.86f
+        return Color.HSVToColor(hsv)
+    }
+
+    private fun darken(c: Int, factor: Float): Int {
+        val hsv = FloatArray(3)
+        Color.colorToHSV(c, hsv)
+        hsv[2] *= factor
+        return Color.HSVToColor(hsv)
+    }
+
+    /** The cover's main colour, deep and soft enough to light the background. */
     private fun extractTint(bmp: Bitmap): Int = try {
         val source = if (bmp.config == Bitmap.Config.HARDWARE) bmp.copy(Bitmap.Config.ARGB_8888, false) else bmp
         val small = Bitmap.createScaledBitmap(source, 24, 24, true)
@@ -274,27 +323,7 @@ class AuraPlayerView @JvmOverloads constructor(
             Color.HSVToColor(hsv)
         }
     } catch (e: Throwable) {
-        DEFAULT_TINT
-    }
-
-    private fun rebuildShaders() {
-        val w = width.toFloat()
-        val h = height.toFloat()
-        if (w <= 0f || h <= 0f) return
-        val m = max(w, h)
-        glowShader = RadialGradient(w * 0.18f, h * 0.3f, m * 0.62f, alpha(tint, 0.42f), alpha(tint, 0f), Shader.TileMode.CLAMP)
-        shadeShader = RadialGradient(w * 0.92f, h, m * 0.5f, alpha(tint, 0.22f), alpha(tint, 0f), Shader.TileMode.CLAMP)
-        placeholderShader = LinearGradient(
-            coverRect.left, coverRect.top, coverRect.right, coverRect.bottom,
-            alpha(tint, 1f), alpha(darken(tint), 1f), Shader.TileMode.CLAMP,
-        )
-    }
-
-    private fun darken(c: Int): Int {
-        val hsv = FloatArray(3)
-        Color.colorToHSV(c, hsv)
-        hsv[2] *= 0.3f
-        return Color.HSVToColor(hsv)
+        0xFFC8894A.toInt()
     }
 
     // Layout
@@ -317,47 +346,98 @@ class AuraPlayerView @JvmOverloads constructor(
         val cr = w - if (camR > 0f) camR + near else pad + u * 2f
         val cb = h - if (camB > 0f) camB + near else pad
         content.set(cl, ct, cr, cb)
+
+        when (style) {
+            Prefs.Style.AURA -> layoutAura()
+            Prefs.Style.GRAPHITE -> layoutGraphite()
+            Prefs.Style.CHRONO -> layoutChrono()
+        }
+        ringOffset = u * 2.6f
+        ringWidth = if (style == Prefs.Style.GRAPHITE) u * 0.67f else u * 0.84f
+        coverShader = null
+        coverShaderFor = null
+    }
+
+    private fun placeControls(cy: Float, playD: Float, sideD: Float, gap: Float) {
+        val cx = content.centerX()
+        playRect.set(cx - playD / 2f, cy - playD / 2f, cx + playD / 2f, cy + playD / 2f)
+        val off = playD / 2f + gap + sideD / 2f
+        prevRect.set(cx - off - sideD / 2f, cy - sideD / 2f, cx - off + sideD / 2f, cy + sideD / 2f)
+        nextRect.set(cx + off - sideD / 2f, cy - sideD / 2f, cx + off + sideD / 2f, cy + sideD / 2f)
+    }
+
+    /** Aura: cover and titles on top, controls in a frosted bar. */
+    private fun layoutAura() {
         val cw = content.width()
         val ch = content.height()
-
-        // Cover and titles on top.
         val k = min(ch * 0.41f, cw * 0.37f)
-        coverRect.set(cl, ct, cl + k, ct + k)
+        coverRect.set(content.left, content.top, content.left + k, content.top + k)
         coverRadius = k * 0.15f
         textL = coverRect.right + u * 4.7f
-        textR = cr
+        textR = content.right
         sChip = k * 0.086f
         chipH = k * 0.162f
         sTitle = k * 0.257f
         sArtist = k * 0.143f
-        chipTop = ct + k * 0.134f
+        chipTop = content.top + k * 0.134f
         val titleTop = chipTop + chipH + k * 0.067f
         yTitle = titleTop + sTitle * 0.95f
-        val artistTop = titleTop + k * 0.27f + k * 0.038f
-        yArtist = artistTop + sArtist * 0.95f
+        yArtist = titleTop + k * 0.308f + sArtist * 0.95f
 
-        // Frosted control bar below.
         val barH = min(ch * 0.386f, k * 0.93f)
-        barRect.set(cl, cb - barH, cr, cb)
+        barRect.set(content.left, content.bottom - barH, content.right, content.bottom)
         barRadius = barH * 0.214f
         barPadX = barH * 0.173f
         sTimes = barH * 0.102f
         yTimes = barRect.top + barH * 0.133f + sTimes * 0.95f
         val playD = barH * 0.51f
-        val sideD = barH * 0.41f
-        val gap = barH * 0.327f
-        val cy = barRect.bottom - barH * 0.1f - playD / 2f
-        val cx = barRect.centerX()
-        playRect.set(cx - playD / 2f, cy - playD / 2f, cx + playD / 2f, cy + playD / 2f)
-        val sideOff = playD / 2f + gap + sideD / 2f
-        prevRect.set(cx - sideOff - sideD / 2f, cy - sideD / 2f, cx - sideOff + sideD / 2f, cy + sideD / 2f)
-        nextRect.set(cx + sideOff - sideD / 2f, cy - sideD / 2f, cx + sideOff + sideD / 2f, cy + sideD / 2f)
+        placeControls(barRect.bottom - barH * 0.1f - playD / 2f, playD, barH * 0.41f, barH * 0.327f)
+    }
 
-        ringOffset = u * 2.6f
-        ringWidth = u * 0.84f
-        coverShader = null
-        coverShaderFor = null
-        rebuildShaders()
+    /** Graphite: black, white type, square cover; plain controls under the times. */
+    private fun layoutGraphite() {
+        val cw = content.width()
+        val ch = content.height()
+        val k = min(ch * 0.39f, cw * 0.36f)
+        coverRect.set(content.left, content.top, content.left + k, content.top + k)
+        coverRadius = k * 0.133f
+        textL = coverRect.right + u * 4.4f
+        textR = content.right
+        sLabel = k * 0.102f
+        sTitle = k * 0.276f
+        sArtist = k * 0.153f
+        val top = content.top + k * 0.17f
+        yLabel = top + sLabel * 0.95f
+        val titleTop = top + sLabel * 1.25f + k * 0.03f
+        yTitle = titleTop + sTitle * 0.95f
+        yArtist = titleTop + sTitle * 1.08f + k * 0.03f + sArtist * 0.95f
+
+        sTimes = k * 0.112f
+        yTimes = content.top + ch * 0.6f
+        barRect.set(content.left, yTimes - sTimes, content.right, yTimes)
+        barPadX = 0f
+        val playD = ch * 0.244f
+        placeControls(content.bottom - playD / 2f, playD, ch * 0.173f, ch * 0.114f)
+    }
+
+    /** Chrono: like a watch dial; serif title, big thin time, round cover like a sub-dial. */
+    private fun layoutChrono() {
+        val ch = content.height()
+        val d = ch * 0.311f
+        coverRect.set(content.right - d, content.top, content.right, content.top + d)
+        textL = content.left
+        textR = coverRect.left - u * 4f
+        sLabel = ch * 0.0315f
+        sTitle = ch * 0.134f
+        sArtist = ch * 0.051f
+        yLabel = content.top + ch * 0.05f
+        yTitle = yLabel + ch * 0.024f + sTitle * 0.88f
+        yArtist = yTitle + ch * 0.02f + sArtist * 1.15f
+        sBig = ch * 0.189f
+        yBig = content.top + ch * 0.516f
+        yHair = content.top + ch * 0.59f
+        val playD = ch * 0.213f
+        placeControls(content.bottom - playD / 2f, playD, ch * 0.154f, ch * 0.11f)
     }
 
     /** Scales the camera areas to the view, and finds the lenses in them. */
@@ -419,17 +499,28 @@ class AuraPlayerView @JvmOverloads constructor(
         val t = (now % 3_600_000L) / 1000f
         marqueeRunning = false
 
-        canvas.drawColor(BASE_BG)
-        fill.shader = glowShader
-        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), fill)
-        fill.shader = shadeShader
-        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), fill)
-        fill.shader = null
-
-        drawLenses(canvas)
-        drawCover(canvas)
-        drawTitles(canvas, t)
-        drawBar(canvas)
+        drawBackground(canvas)
+        paintLensGlass(canvas)
+        when (style) {
+            Prefs.Style.AURA -> {
+                drawRingsSmooth(canvas, glow = true)
+                drawCover(canvas, round = false, shadow = alpha(accent, 0.5f))
+                drawAuraTitles(canvas, t)
+                drawAuraBar(canvas)
+            }
+            Prefs.Style.GRAPHITE -> {
+                drawRingsSmooth(canvas, glow = false)
+                drawCover(canvas, round = false, shadow = alpha(Color.BLACK, 0.6f))
+                drawGraphiteTitles(canvas, t)
+                drawGraphiteBottom(canvas)
+            }
+            Prefs.Style.CHRONO -> {
+                drawRingsChrono(canvas)
+                drawCover(canvas, round = true, shadow = 0)
+                drawChronoText(canvas, t)
+                drawChronoControls(canvas)
+            }
+        }
         drawFlash(canvas, now)
 
         // Smooth while a title scrolls or a flash fades; otherwise just enough for the clock.
@@ -441,25 +532,55 @@ class AuraPlayerView @JvmOverloads constructor(
         if (delay > 0) postInvalidateDelayed(delay)
     }
 
+    private fun drawBackground(c: Canvas) {
+        val w = width.toFloat()
+        val h = height.toFloat()
+        val m = max(w, h)
+        when (style) {
+            Prefs.Style.AURA -> {
+                c.drawColor(0xFF0B0A09.toInt())
+                fill.shader = RadialGradient(w * 0.18f, h * 0.3f, m * 0.62f, alpha(accent, 0.42f), alpha(accent, 0f), Shader.TileMode.CLAMP)
+                c.drawRect(0f, 0f, w, h, fill)
+                fill.shader = RadialGradient(w * 0.92f, h, m * 0.5f, alpha(accent, 0.22f), alpha(accent, 0f), Shader.TileMode.CLAMP)
+                c.drawRect(0f, 0f, w, h, fill)
+            }
+            Prefs.Style.GRAPHITE -> {
+                c.drawColor(Color.BLACK)
+                fill.shader = RadialGradient(w * 0.6f, 0f, m * 0.8f, 0xFF141416.toInt(), 0x00000000, Shader.TileMode.CLAMP)
+                c.drawRect(0f, 0f, w, h, fill)
+            }
+            Prefs.Style.CHRONO -> {
+                c.drawColor(Color.BLACK)
+                fill.shader = RadialGradient(w * 0.7f, h * 0.2f, m * 0.8f, 0xFF17140F.toInt(), 0x00000000, Shader.TileMode.CLAMP)
+                c.drawRect(0f, 0f, w, h, fill)
+            }
+        }
+        fill.shader = null
+    }
+
     private fun progressFraction(): Float {
         if (drag == Drag.SEEK) return dragFraction
         val d = st.durationMs
         return if (st.active && d > 0L) (st.positionNow().toFloat() / d).coerceIn(0f, 1f) else 0f
     }
 
-    private fun drawLenses(c: Canvas) {
+    private fun volumeFraction(): Float = if (drag == Drag.VOLUME) dragFraction else volume
+
+    private fun paintLensGlass(c: Canvas) {
+        if (!drawLensGlass) return
         for ((i, l) in lenses.withIndex()) {
-            if (drawLensGlass) {
-                fill.shader = lensGlass[i]
-                c.drawCircle(l[0], l[1], l[2], fill)
-                fill.shader = null
-                fill.color = 0x664A5B80
-                c.drawCircle(l[0] - l[2] * 0.3f, l[1] - l[2] * 0.32f, l[2] * 0.16f, fill)
-            }
+            fill.shader = lensGlass[i]
+            c.drawCircle(l[0], l[1], l[2], fill)
+            fill.shader = null
+            fill.color = 0x664A5B80
+            c.drawCircle(l[0] - l[2] * 0.3f, l[1] - l[2] * 0.32f, l[2] * 0.16f, fill)
         }
+    }
+
+    /** Aura and Graphite: a smooth ring per lens, with a dot at the end of each arc. */
+    private fun drawRingsSmooth(c: Canvas, glow: Boolean) {
         stroke.shader = null
         stroke.strokeWidth = ringWidth
-
         progressLens?.let { l ->
             val r = l[2] + ringOffset
             oval.set(l[0] - r, l[1] - r, l[0] + r, l[1] + r)
@@ -468,98 +589,148 @@ class AuraPlayerView @JvmOverloads constructor(
             c.drawCircle(l[0], l[1], r, stroke)
             val f = progressFraction()
             if (st.active && f > 0f) {
-                stroke.color = tint
-                stroke.setShadowLayer(u * 2.2f, 0f, 0f, alpha(tint, 0.65f))
+                stroke.color = accent
+                if (glow) stroke.setShadowLayer(u * 2.2f, 0f, 0f, alpha(accent, 0.65f))
                 c.drawArc(oval, -90f, 360f * f, false, stroke)
                 stroke.clearShadowLayer()
             }
-            if (st.active) drawDot(c, l[0], l[1], r, 360f * f, alpha(tint, 0.6f))
+            if (st.active) drawDot(c, l[0], l[1], r, 360f * f, Color.WHITE, if (glow) alpha(accent, 0.6f) else 0)
         }
-
         volumeLens?.let { l ->
             val r = l[2] + ringOffset
             oval.set(l[0] - r, l[1] - r, l[0] + r, l[1] + r)
             stroke.clearShadowLayer()
             stroke.color = alpha(Color.WHITE, 0.13f)
             c.drawArc(oval, 135f, 270f, false, stroke)
-            val v = if (drag == Drag.VOLUME) dragFraction else volume
+            val v = volumeFraction()
             if (v > 0f) {
                 stroke.color = alpha(Color.WHITE, 0.88f)
                 c.drawArc(oval, 135f, 270f * v, false, stroke)
             }
-            drawDot(c, l[0], l[1], r, 225f + 270f * v, alpha(Color.WHITE, 0.45f))
+            drawDot(c, l[0], l[1], r, 225f + 270f * v, Color.WHITE, if (glow) alpha(Color.WHITE, 0.45f) else 0)
         }
     }
 
-    /** A small white dot on a ring at [degrees] clockwise from the top. */
-    private fun drawDot(c: Canvas, cx: Float, cy: Float, r: Float, degrees: Float, glow: Int) {
+    /** Chrono: watch bezels with minute ticks, and fine arcs just outside them. */
+    private fun drawRingsChrono(c: Canvas) {
+        stroke.shader = null
+        stroke.clearShadowLayer()
+        for (l in lenses) {
+            val outer = l[2] + u * 2.85f
+            for (i in 0 until 60) {
+                val major = i % 5 == 0
+                val inner = if (major) l[2] + u * 0.2f else outer - u * 1.85f
+                val a = Math.toRadians((i * 6).toDouble())
+                val sa = sin(a).toFloat()
+                val ca = cos(a).toFloat()
+                stroke.strokeWidth = if (major) u * 0.55f else u * 0.3f
+                stroke.color = if (major) accent else alpha(accent, 0.45f)
+                c.drawLine(l[0] + inner * sa, l[1] - inner * ca, l[0] + outer * sa, l[1] - outer * ca, stroke)
+            }
+        }
+        stroke.strokeWidth = u * 0.5f
+        progressLens?.let { l ->
+            val r = l[2] + u * 3.7f
+            oval.set(l[0] - r, l[1] - r, l[0] + r, l[1] + r)
+            stroke.color = alpha(accent, 0.16f)
+            c.drawCircle(l[0], l[1], r, stroke)
+            val f = progressFraction()
+            if (st.active && f > 0f) {
+                stroke.color = accent
+                c.drawArc(oval, -90f, 360f * f, false, stroke)
+            }
+            if (st.active) drawDot(c, l[0], l[1], r, 360f * f, accent, 0, u * 1f)
+        }
+        volumeLens?.let { l ->
+            val r = l[2] + u * 3.7f
+            oval.set(l[0] - r, l[1] - r, l[0] + r, l[1] + r)
+            stroke.strokeWidth = u * 0.5f
+            stroke.color = alpha(accent, 0.16f)
+            c.drawArc(oval, 135f, 270f, false, stroke)
+            val v = volumeFraction()
+            if (v > 0f) {
+                stroke.color = accent
+                c.drawArc(oval, 135f, 270f * v, false, stroke)
+            }
+            drawDot(c, l[0], l[1], r, 225f + 270f * v, accent, 0, u * 1f)
+        }
+    }
+
+    /** A dot on a ring at [degrees] clockwise from the top. */
+    private fun drawDot(c: Canvas, cx: Float, cy: Float, r: Float, degrees: Float, color: Int, glow: Int, radius: Float = u * 1.35f) {
         val a = Math.toRadians(degrees.toDouble())
-        val x = cx + (r * sin(a)).toFloat()
-        val y = cy - (r * cos(a)).toFloat()
         fill.shader = null
-        fill.color = Color.WHITE
-        fill.setShadowLayer(u * 2f, 0f, 0f, glow)
-        c.drawCircle(x, y, u * 1.35f, fill)
+        fill.color = color
+        if (glow != 0) fill.setShadowLayer(u * 2f, 0f, 0f, glow)
+        c.drawCircle(cx + (r * sin(a)).toFloat(), cy - (r * cos(a)).toFloat(), radius, fill)
         fill.clearShadowLayer()
     }
 
-    private fun drawCover(c: Canvas) {
+    private fun drawCover(c: Canvas, round: Boolean, shadow: Int) {
         val art = st.art?.takeIf { st.active && !it.isRecycled }
+        val radius = if (round) coverRect.width() / 2f else coverRadius
         fill.shader = null
-        fill.color = BASE_BG
-        fill.setShadowLayer(u * 8f, 0f, u * 3f, alpha(tint, 0.5f))
-        c.drawRoundRect(coverRect, coverRadius, coverRadius, fill)
+        if (round) {
+            // A thin ring round the sub-dial.
+            stroke.clearShadowLayer()
+            stroke.strokeWidth = max(1f, u * 0.17f)
+            stroke.color = alpha(accent, 0.55f)
+            c.drawCircle(coverRect.centerX(), coverRect.centerY(), radius, stroke)
+        }
+        val inner = RectF(coverRect)
+        if (round) inner.inset(coverRect.width() * 0.057f, coverRect.width() * 0.057f)
+        val innerRadius = if (round) inner.width() / 2f else radius
+        fill.color = 0xFF0B0A09.toInt()
+        if (shadow != 0) fill.setShadowLayer(u * 8f, 0f, u * 3f, shadow)
+        c.drawRoundRect(inner, innerRadius, innerRadius, fill)
         fill.clearShadowLayer()
         if (art != null) {
             if (coverShaderFor !== art || coverShader == null) {
                 val shader = BitmapShader(art, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
-                val scale = max(coverRect.width() / art.width, coverRect.height() / art.height)
+                val scale = max(inner.width() / art.width, inner.height() / art.height)
                 val m = Matrix()
                 m.setScale(scale, scale)
-                m.postTranslate(
-                    coverRect.centerX() - art.width * scale / 2f,
-                    coverRect.centerY() - art.height * scale / 2f,
-                )
+                m.postTranslate(inner.centerX() - art.width * scale / 2f, inner.centerY() - art.height * scale / 2f)
                 shader.setLocalMatrix(m)
                 coverShader = shader
                 coverShaderFor = art
             }
             coverPaint.shader = coverShader
-            c.drawRoundRect(coverRect, coverRadius, coverRadius, coverPaint)
+            c.drawRoundRect(inner, innerRadius, innerRadius, coverPaint)
         } else {
-            // No cover: a soft tinted tile with a record in it.
-            fill.shader = placeholderShader
-            c.drawRoundRect(coverRect, coverRadius, coverRadius, fill)
+            // No cover: a soft tile in the accent with a record in it.
+            fill.shader = LinearGradient(inner.left, inner.top, inner.right, inner.bottom, accent, darken(accent, 0.3f), Shader.TileMode.CLAMP)
+            c.drawRoundRect(inner, innerRadius, innerRadius, fill)
             fill.shader = null
             stroke.clearShadowLayer()
             stroke.strokeWidth = u * 0.5f
             stroke.color = alpha(Color.WHITE, 0.35f)
-            val cx = coverRect.centerX()
-            val cy = coverRect.centerY()
-            val r = coverRect.width() * 0.3f
-            c.drawCircle(cx, cy, r, stroke)
-            c.drawCircle(cx, cy, r * 0.62f, stroke)
+            val r = inner.width() * 0.3f
+            c.drawCircle(inner.centerX(), inner.centerY(), r, stroke)
+            c.drawCircle(inner.centerX(), inner.centerY(), r * 0.62f, stroke)
             fill.color = alpha(Color.WHITE, 0.5f)
-            c.drawCircle(cx, cy, r * 0.12f, fill)
+            c.drawCircle(inner.centerX(), inner.centerY(), r * 0.12f, fill)
         }
-        stroke.strokeWidth = u * 0.2f
-        stroke.color = alpha(Color.WHITE, 0.1f)
-        c.drawRoundRect(coverRect, coverRadius, coverRadius, stroke)
+        if (!round) {
+            stroke.strokeWidth = u * 0.2f
+            stroke.color = alpha(Color.WHITE, 0.1f)
+            c.drawRoundRect(inner, innerRadius, innerRadius, stroke)
+        }
     }
 
-    private fun drawTitles(c: Canvas, t: Float) {
-        val title = when {
-            !st.access -> strAccessNeeded
-            st.active -> st.title.ifBlank { st.appLabel }
-            else -> strNothing
-        }
-        val sub = when {
-            !st.access -> strAccessHint
-            st.active -> st.artist
-            else -> strNothingHint
-        }
+    private fun titleText(): String = when {
+        !st.access -> strAccessNeeded
+        st.active -> st.title.ifBlank { st.appLabel }
+        else -> strNothing
+    }
 
-        // Chip: a dot in the cover's colour and the app's name.
+    private fun subText(): String = when {
+        !st.access -> strAccessHint
+        st.active -> st.artist
+        else -> strNothingHint
+    }
+
+    private fun drawAuraTitles(c: Canvas, t: Float) {
         if (st.active) {
             textStyle(sChip, alpha(Color.WHITE, 0.78f), semibold)
             val label = ellipsize(st.appLabel, textR - textL - chipH * 1.6f)
@@ -569,19 +740,92 @@ class AuraPlayerView @JvmOverloads constructor(
             fill.shader = null
             fill.color = alpha(Color.WHITE, 0.09f)
             c.drawRoundRect(textL, chipTop, textL + chipW, chipTop + chipH, chipH / 2f, chipH / 2f, fill)
-            fill.color = tint
+            fill.color = accent
             val cy = chipTop + chipH / 2f
             c.drawCircle(textL + padX + dotR, cy, dotR, fill)
             c.drawText(label, textL + padX + dotR * 2f + sChip * 0.55f, cy - (tp.ascent() + tp.descent()) / 2f, tp)
         }
-
         textStyle(sTitle, Color.WHITE, bold, -0.02f)
-        drawMarquee(c, title, textL, textR, yTitle, t)
+        drawMarquee(c, titleText(), textL, textR, yTitle, t)
         textStyle(sArtist, alpha(Color.WHITE, 0.6f), medium)
-        c.drawText(ellipsize(sub, textR - textL), textL, yArtist, tp)
+        c.drawText(ellipsize(subText(), textR - textL), textL, yArtist, tp)
     }
 
-    private fun drawBar(c: Canvas) {
+    private fun drawGraphiteTitles(c: Canvas, t: Float) {
+        if (st.active) {
+            textStyle(sLabel, 0xFF8E8E93.toInt(), medium, 0.04f)
+            c.drawText(ellipsize(st.appLabel, textR - textL), textL, yLabel, tp)
+        }
+        textStyle(sTitle, 0xFFF5F5F7.toInt(), semibold, -0.02f)
+        drawMarquee(c, titleText(), textL, textR, yTitle, t)
+        textStyle(sArtist, 0xFFA1A1A6.toInt(), regular)
+        c.drawText(ellipsize(subText(), textR - textL), textL, yArtist, tp)
+    }
+
+    private fun drawChronoText(c: Canvas, t: Float) {
+        val label = if (st.active) "${st.appLabel} · $strPlaying" else "BACKBEAT"
+        textStyle(sLabel, accent, medium, 0.32f)
+        c.drawText(ellipsize(label.uppercase(Locale.getDefault()), textR - textL), textL, yLabel, tp)
+        textStyle(sTitle, 0xFFF3EEE6.toInt(), serifItalic)
+        drawMarquee(c, titleText(), textL, textR, yTitle, t)
+        textStyle(sArtist, 0xFFA39D93.toInt(), light, 0.02f)
+        c.drawText(ellipsize(subText(), textR - textL), textL, yArtist, tp)
+
+        // Big thin elapsed time, the length after it, and a hairline under them.
+        val d = st.durationMs
+        val pos = if (drag == Drag.SEEK && d > 0L) (d * dragFraction).toLong() else st.positionNow()
+        val big = if (st.active) fmt(pos) else "0:00"
+        textStyle(sBig, 0xFFF3EEE6.toInt(), thin, -0.01f)
+        c.drawText(big, content.left, yBig, tp)
+        val bigW = tp.measureText(big)
+        val tail = when {
+            st.active && d > 0L -> "/ ${fmt(d)}"
+            st.active -> "/ $strLive"
+            else -> ""
+        }
+        textStyle(sBig * 0.29f, 0xFF8C867C.toInt(), light)
+        c.drawText(tail, content.left + bigW + u * 2.4f, yBig, tp)
+        stroke.clearShadowLayer()
+        stroke.strokeWidth = max(1f, u * 0.17f)
+        stroke.color = alpha(accent, 0.25f)
+        c.drawLine(content.left, yHair, content.right, yHair, stroke)
+        if (st.active && d > 0L) {
+            stroke.strokeWidth = u * 0.5f
+            stroke.color = accent
+            stroke.strokeCap = Paint.Cap.BUTT
+            c.drawLine(content.left, yHair, content.left + content.width() * progressFraction(), yHair, stroke)
+            stroke.strokeCap = Paint.Cap.ROUND
+        }
+    }
+
+    private fun drawTimes(c: Canvas, left: Float, right: Float, color: Int, face: Typeface) {
+        val d = st.durationMs
+        val pos = if (drag == Drag.SEEK && d > 0L) (d * dragFraction).toLong() else st.positionNow()
+        val l = if (st.active) fmt(pos) else "--:--"
+        val r = when {
+            st.active && d > 0L -> if (style == Prefs.Style.GRAPHITE) "−" + fmt(d - pos) else fmt(d)
+            st.active -> strLive
+            else -> "--:--"
+        }
+        textStyle(sTimes, color, face)
+        c.drawText(l, left, yTimes, tp)
+        val rw = tp.measureText(r)
+        c.drawText(r, right - rw, yTimes, tp)
+        // A progress line here only when there's no lens ring to show it.
+        if (progressLens == null && st.active && d > 0L) {
+            val lineL = left + tp.measureText(l) + u * 3f
+            val lineR = right - rw - u * 3f
+            val y = yTimes - sTimes * 0.35f
+            stroke.clearShadowLayer()
+            stroke.strokeWidth = u * 1f
+            stroke.color = alpha(Color.WHITE, 0.16f)
+            c.drawLine(lineL, y, lineR, y, stroke)
+            stroke.color = Color.WHITE
+            c.drawLine(lineL, y, lineL + (lineR - lineL) * progressFraction(), y, stroke)
+        }
+    }
+
+    private fun drawAuraBar(c: Canvas) {
         fill.shader = null
         fill.color = alpha(Color.WHITE, 0.08f)
         c.drawRoundRect(barRect, barRadius, barRadius, fill)
@@ -589,48 +833,49 @@ class AuraPlayerView @JvmOverloads constructor(
         stroke.strokeWidth = max(1f, u * 0.17f)
         stroke.color = alpha(Color.WHITE, 0.12f)
         c.drawRoundRect(barRect, barRadius, barRadius, stroke)
-
-        // Times, and a progress line here only when there's no lens ring to show it.
-        val d = st.durationMs
-        val pos = if (drag == Drag.SEEK && d > 0L) (d * dragFraction).toLong() else st.positionNow()
-        val left = if (st.active) fmt(pos) else "--:--"
-        val right = when {
-            st.active && d > 0L -> fmt(d)
-            st.active -> strLive
-            else -> "--:--"
-        }
-        textStyle(sTimes, alpha(Color.WHITE, 0.6f), semibold)
-        val xl = barRect.left + barPadX
-        val xr = barRect.right - barPadX
-        c.drawText(left, xl, yTimes, tp)
-        val rightW = tp.measureText(right)
-        c.drawText(right, xr - rightW, yTimes, tp)
-        if (progressLens == null && st.active && d > 0L) {
-            val lineL = xl + tp.measureText(left) + u * 3f
-            val lineR = xr - rightW - u * 3f
-            val y = yTimes - sTimes * 0.35f
-            stroke.strokeWidth = u * 1f
-            stroke.color = alpha(Color.WHITE, 0.16f)
-            c.drawLine(lineL, y, lineR, y, stroke)
-            stroke.color = Color.WHITE
-            c.drawLine(lineL, y, lineL + (lineR - lineL) * progressFraction(), y, stroke)
-        }
-
-        // Controls: previous / play-pause / next, or ±10 s when the app can't skip.
+        drawTimes(c, barRect.left + barPadX, barRect.right - barPadX, alpha(Color.WHITE, 0.6f), semibold)
         val on = st.active
-        val sideColor = if (on) Color.WHITE else alpha(Color.WHITE, 0.35f)
-        drawSide(c, prevRect, forward = false, skip = MediaHub.canPrevious(), color = sideColor)
-        drawSide(c, nextRect, forward = true, skip = MediaHub.canNext(), color = sideColor)
+        val side = if (on) Color.WHITE else alpha(Color.WHITE, 0.35f)
+        drawSideGlyph(c, prevRect, false, side, 0.55f)
+        drawSideGlyph(c, nextRect, true, side, 0.55f)
+        drawPlayButton(c, if (on) Color.WHITE else alpha(Color.WHITE, 0.3f), INK, 0.44f)
+    }
+
+    private fun drawGraphiteBottom(c: Canvas) {
+        drawTimes(c, content.left, content.right, 0xFF8E8E93.toInt(), medium)
+        val on = st.active
+        val side = if (on) 0xFFF5F5F7.toInt() else alpha(Color.WHITE, 0.35f)
+        drawSideGlyph(c, prevRect, false, side, 0.55f)
+        drawSideGlyph(c, nextRect, true, side, 0.55f)
+        drawPlayButton(c, if (on) 0xFFF5F5F7.toInt() else alpha(Color.WHITE, 0.3f), 0xFF0A0A0B.toInt(), 0.4f)
+    }
+
+    private fun drawChronoControls(c: Canvas) {
+        val on = st.active
+        val color = if (on) accent else alpha(accent, 0.4f)
+        stroke.clearShadowLayer()
+        stroke.strokeWidth = max(1f, u * 0.17f)
+        stroke.color = alpha(color, 0.5f)
+        c.drawCircle(prevRect.centerX(), prevRect.centerY(), prevRect.width() / 2f, stroke)
+        c.drawCircle(nextRect.centerX(), nextRect.centerY(), nextRect.width() / 2f, stroke)
+        drawSideGlyph(c, prevRect, false, color, 0.44f)
+        drawSideGlyph(c, nextRect, true, color, 0.44f)
+        drawPlayButton(c, color, 0xFF0B0A08.toInt(), 0.39f)
+    }
+
+    private fun drawPlayButton(c: Canvas, bg: Int, glyph: Int, scale: Float) {
         fill.shader = null
-        fill.color = if (on) Color.WHITE else alpha(Color.WHITE, 0.3f)
+        fill.color = bg
         c.drawCircle(playRect.centerX(), playRect.centerY(), playRect.width() / 2f, fill)
-        fill.color = INK
-        val s = playRect.width() * 0.44f
+        fill.color = glyph
+        val s = playRect.width() * scale
         if (st.playing) drawPause(c, playRect.centerX(), playRect.centerY(), s) else drawPlay(c, playRect.centerX() + s * 0.06f, playRect.centerY(), s)
     }
 
-    private fun drawSide(c: Canvas, r: RectF, forward: Boolean, skip: Boolean, color: Int) {
-        val s = r.width() * 0.55f
+    /** Skip glyph when the app can skip, else a circular arrow with "10" (±10 s). */
+    private fun drawSideGlyph(c: Canvas, r: RectF, forward: Boolean, color: Int, scale: Float) {
+        val skip = if (forward) MediaHub.canNext() else MediaHub.canPrevious()
+        val s = r.width() * scale
         val cx = r.centerX()
         val cy = r.centerY()
         if (skip) {
@@ -647,7 +892,6 @@ class AuraPlayerView @JvmOverloads constructor(
             val x2 = cx + d * s * 0.36f
             c.drawRoundRect(min(x1, x2), cy - s * 0.36f, max(x1, x2), cy + s * 0.36f, s * 0.04f, s * 0.04f, fill)
         } else {
-            // A circular arrow with "10" in it.
             stroke.clearShadowLayer()
             stroke.color = color
             stroke.strokeWidth = s * 0.075f
@@ -738,8 +982,7 @@ class AuraPlayerView @JvmOverloads constructor(
         fun near(l: FloatArray?): Boolean {
             if (l == null) return false
             val d = hypot(x - l[0], y - l[1])
-            val r = l[2] + ringOffset
-            return d >= l[2] * 0.55f && d <= r + u * 9f
+            return d >= l[2] * 0.55f && d <= l[2] + ringOffset + u * 9f
         }
         return when {
             near(progressLens) && st.active && st.durationMs > 0L -> Drag.SEEK

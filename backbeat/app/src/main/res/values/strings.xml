@@ -6,6 +6,21 @@
     <string name="action_send">Show on rear screen</string>
     <string name="action_bring_back">Bring back</string>
 
+    <string name="section_appearance">Appearance</string>
+    <string name="style_title">Style</string>
+    <string name="style_aura" translatable="false">Aura</string>
+    <string name="style_graphite" translatable="false">Graphite</string>
+    <string name="style_chrono" translatable="false">Chrono</string>
+    <string name="color_title">Colour</string>
+    <string name="color_auto_sum">Auto takes the colour of the cover or video</string>
+    <string name="color_auto" translatable="false">Auto</string>
+    <string name="color_amber">Amber</string>
+    <string name="color_red">Red</string>
+    <string name="color_blue">Blue</string>
+    <string name="color_green">Green</string>
+    <string name="color_champagne" translatable="false">Champagne</string>
+    <string name="color_silver">Silver</string>
+
     <string name="section_setup">Setup</string>
     <string name="notif_title">Notification access</string>
     <string name="notif_sum_on">Only reads what\'s playing (Brave, Spotify, VLC…)</string>
@@ -71,5 +86,6 @@
     <string name="np_access_hint">Allow notification access in the app</string>
     <string name="np_nothing">Nothing playing</string>
     <string name="np_nothing_hint">Play a video or some music</string>
+    <string name="np_playing">Playing</string>
     <string name="np_live">LIVE</string>
 </resources>

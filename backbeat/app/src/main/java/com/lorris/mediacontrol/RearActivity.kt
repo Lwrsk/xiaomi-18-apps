@@ -111,7 +111,7 @@ class RearActivity : Activity() {
         window.attributes = window.attributes.apply {
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
         }
-        val view = AuraPlayerView(this)
+        val view = RearPlayerView(this)
         view.longPressAction = {
             AppLog.i("Appui long : fermeture du lecteur")
             finish()

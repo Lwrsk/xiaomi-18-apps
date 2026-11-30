@@ -2,7 +2,8 @@
 
 App Android perso pour le **Xiaomi 18 Pro Max** : un lecteur sobre sur l'écran arrière qui pilote **n'importe quelle lecture en cours** (Brave/YouTube, Spotify, VLC, Netflix…).
 
-- **Design « Aura »** : le fond prend la couleur de la pochette, la pochette et les titres se placent à côté des objectifs, les commandes sont dans une barre en verre dépoli. Maquettes : [canevas Backbeat](https://claude.ai/artifact/Uiu6Jz2UJ1FYEWutwd1gpJ).
+- **3 styles au choix dans l'app** (Apparence) : **Aura** (le fond prend la couleur de la pochette, commandes dans une barre en verre dépoli), **Graphite** (noir et blanc, minimal), **Chrono** (lunettes graduées autour des objectifs, chiffres fins, comme une montre). Maquettes : [canevas Backbeat](https://claude.ai/artifact/Uiu6Jz2UJ1FYEWutwd1gpJ).
+- **Couleur** : **Auto** prend la couleur dominante de la pochette ou de la miniature de la vidéo, ou une couleur fixe (ambre, rouge, bleu, vert, champagne, argent). Le changement s'applique tout de suite, au dos comme dans l'aperçu.
 - **Anneau du haut = durée** : il entoure l'objectif du haut et se remplit au fil du morceau. Fais-le glisser au doigt pour avancer ou reculer.
 - **Anneau du bas = volume** : une molette autour de l'objectif du bas. Fais-la tourner au doigt, avec un petit retour haptique à chaque cran.
 - **Boutons** : précédent / lecture / suivant. Quand l'app ne gère pas « suivant » (souvent le cas d'une vidéo seule dans Brave), ils deviennent **−10 / +10 s**. Glisser ← → fait aussi ±10 s. **Appui long : fermer** (l'écran Xiaomi revient).

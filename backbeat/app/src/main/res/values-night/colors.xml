@@ -8,5 +8,6 @@
     <color name="hyper_secondary">#FF2A2A2A</color>
     <color name="hyper_press">#1FFFFFFF</color>
     <color name="hyper_switch_off">#FF3D3D3D</color>
+    <color name="hyper_segment_on">#FF474747</color>
     <color name="hyper_preview_frame">#FF141414</color>
 </resources>

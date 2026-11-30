@@ -40,6 +40,44 @@ object Prefs {
         p(c).edit().putBoolean(GUARD_XIAOMI, value).apply()
     }
 
+    // Look of the rear player.
+
+    const val STYLE = "style"
+    const val ACCENT = "accent"
+
+    /** The rear player's style. */
+    enum class Style(val key: String) { AURA("aura"), GRAPHITE("graphite"), CHRONO("chrono") }
+
+    /** The fixed accent colours; null in [accent] means Auto (from the cover or video). */
+    val ACCENTS = intArrayOf(
+        0xFFD9A05B.toInt(), // amber
+        0xFFE0565B.toInt(), // red
+        0xFF6E9BFF.toInt(), // blue
+        0xFF5FB98E.toInt(), // green
+        0xFFCDB38A.toInt(), // champagne
+        0xFFD8D8DC.toInt(), // silver
+    )
+
+    fun shared(c: Context): SharedPreferences = p(c)
+
+    fun style(c: Context): Style {
+        val key = p(c).getString(STYLE, Style.AURA.key)
+        return Style.values().firstOrNull { it.key == key } ?: Style.AURA
+    }
+
+    fun setStyle(c: Context, style: Style) {
+        p(c).edit().putString(STYLE, style.key).apply()
+    }
+
+    /** The chosen accent, or null for Auto. */
+    fun accent(c: Context): Int? = if (p(c).contains(ACCENT)) p(c).getInt(ACCENT, 0) else null
+
+    fun setAccent(c: Context, color: Int?) {
+        val e = p(c).edit()
+        if (color == null) e.remove(ACCENT) else e.putInt(ACCENT, color)
+        e.apply()
+    }
+
     /** Xiaomi's own rear timeout before we changed it ("null" if it was unset). */
     fun savedTimeout(c: Context): String? = p(c).getString(SAVED_TIMEOUT, null)
 

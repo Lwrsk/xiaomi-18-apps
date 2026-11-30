@@ -66,11 +66,10 @@ class MainActivity : Activity() {
     private val medium by lazy { Typeface.create(Typeface.DEFAULT, 500, false) }
     private val semibold by lazy { Typeface.create(Typeface.DEFAULT, 600, false) }
 
-    private lateinit var preview: NeonPlayerView
+    private lateinit var preview: AuraPlayerView
     private lateinit var notifRow: Row
     private lateinit var shizukuRow: Row
     private lateinit var rearRow: Row
-    private lateinit var badgeRow: Row
     private lateinit var diagRow: Row
     private lateinit var diagCard: View
     private lateinit var displaysView: TextView
@@ -159,12 +158,7 @@ class MainActivity : Activity() {
             }
         }
         frame.clipToOutline = true
-        preview = NeonPlayerView(this)
-        preview.mode = if (Prefs.badgeMode(this)) NeonPlayerView.Mode.BADGE else NeonPlayerView.Mode.VISUALIZER
-        preview.onModeChanged = { m ->
-            Prefs.setBadgeMode(this, m == NeonPlayerView.Mode.BADGE)
-            if (::badgeRow.isInitialized) badgeRow.switch?.setChecked(m == NeonPlayerView.Mode.BADGE, true)
-        }
+        preview = AuraPlayerView(this)
         frame.addView(preview, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         updatePreviewCamera()
         previewCard.addView(frame)
@@ -202,10 +196,6 @@ class MainActivity : Activity() {
         }
         switchRow(options, getString(R.string.opt_guard), getString(R.string.opt_guard_sum), Prefs.guardXiaomi(this)) {
             Prefs.setGuardXiaomi(this, it)
-        }
-        badgeRow = switchRow(options, getString(R.string.opt_badge), getString(R.string.opt_badge_sum), Prefs.badgeMode(this)) {
-            Prefs.setBadgeMode(this, it)
-            preview.mode = if (it) NeonPlayerView.Mode.BADGE else NeonPlayerView.Mode.VISUALIZER
         }
         col.addView(options, margins(start = 14, end = 14))
 

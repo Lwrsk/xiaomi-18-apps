@@ -5,17 +5,17 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Deep midnight navy, a little lighter in the middle -->
+    <!-- Warm graphite, lit softly in amber from the upper left, like the player's background -->
     <path android:pathData="M0,0 L108,0 L108,108 L0,108 Z">
         <aapt:attr name="android:fillColor">
             <gradient
-                android:centerX="54"
-                android:centerY="50"
-                android:gradientRadius="76"
+                android:centerX="34"
+                android:centerY="30"
+                android:gradientRadius="96"
                 android:type="radial">
-                <item android:color="#FF1A1F5C" android:offset="0" />
-                <item android:color="#FF0B0F33" android:offset="0.55" />
-                <item android:color="#FF04050F" android:offset="1" />
+                <item android:color="#FF3A2A1C" android:offset="0" />
+                <item android:color="#FF17120E" android:offset="0.55" />
+                <item android:color="#FF0B0A09" android:offset="1" />
             </gradient>
         </aapt:attr>
     </path>

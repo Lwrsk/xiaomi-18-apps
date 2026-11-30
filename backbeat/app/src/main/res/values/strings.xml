@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name" translatable="false">Backbeat</string>
     <string name="subtitle">Your music, on the back</string>
-    <string name="preview_caption">Live preview · tap to switch view · swipe ← → for ±10 s</string>
+    <string name="preview_caption">Live preview · drag the top ring to seek, the bottom one for volume</string>
 
     <string name="action_send">Show on rear screen</string>
     <string name="action_bring_back">Bring back</string>
@@ -37,8 +37,6 @@
     <string name="opt_keep_lit_sum">5 minutes while the player is shown</string>
     <string name="opt_guard">Stay above Xiaomi\'s rear screen</string>
     <string name="opt_guard_sum">Stops HyperOS from closing the player when the rear screen dims</string>
-    <string name="opt_badge">Start in badge view</string>
-    <string name="opt_badge_sum">Playback timer and a compact pill instead of the visualizer</string>
 
     <string name="section_troubleshooting">Troubleshooting</string>
     <string name="diag_open_player">Open player full screen</string>
@@ -69,16 +67,9 @@
     <string name="toast_move_refused">HyperOS refused the move · see Diagnostic</string>
 
     <!-- Rear player -->
-    <string name="np_brand" translatable="false">BACKBEAT</string>
     <string name="np_access_needed">Access needed</string>
     <string name="np_access_hint">Allow notification access in the app</string>
     <string name="np_nothing">Nothing playing</string>
     <string name="np_nothing_hint">Play a video or some music</string>
     <string name="np_live">LIVE</string>
-    <string name="np_continuous">CONTINUOUS PLAYBACK</string>
-    <string name="np_access_badge">NOTIFICATION ACCESS NEEDED</string>
-    <plurals name="np_media_count">
-        <item quantity="one">%d ITEM</item>
-        <item quantity="other">%d ITEMS</item>
-    </plurals>
 </resources>

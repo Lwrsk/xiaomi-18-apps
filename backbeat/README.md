@@ -1,11 +1,11 @@
 # Backbeat — ta musique au dos
 
-App Android perso pour le **Xiaomi 18 Pro Max** : un lecteur néon sur l'écran arrière qui pilote **n'importe quelle lecture en cours** (Brave/YouTube, Spotify, VLC, Netflix…), comme l'île dynamique sur l'écran principal.
+App Android perso pour le **Xiaomi 18 Pro Max** : un lecteur sobre sur l'écran arrière qui pilote **n'importe quelle lecture en cours** (Brave/YouTube, Spotify, VLC, Netflix…).
 
-- **Autour des objectifs** : le lecteur se place à côté des deux objectifs photo de l'écran arrière et les entoure d'anneaux néon qui pulsent avec la musique.
-- **Vue visualiseur** : la pochette (ou une cassette holographique flottante), le titre (défile s'il est trop long), la barre de progression (touchable), précédent / lecture / suivant. Quand l'app ne gère pas « suivant » (souvent le cas d'une vidéo seule dans Brave), les boutons deviennent **−10 / +10 s**.
-- **Vue badge** : le compteur de **lecture continue** (il se met en pause avec le média et repart de zéro après 5 min de pause), le nombre de médias lus, et une pastille lecture/pause.
-- **Gestes** : toucher le fond pour passer d'une vue à l'autre · glisser ← → : ±10 s · **appui long : fermer** (l'écran Xiaomi revient).
+- **Design « Aura »** : le fond prend la couleur de la pochette, la pochette et les titres se placent à côté des objectifs, les commandes sont dans une barre en verre dépoli. Maquettes : [canevas Backbeat](https://claude.ai/artifact/Uiu6Jz2UJ1FYEWutwd1gpJ).
+- **Anneau du haut = durée** : il entoure l'objectif du haut et se remplit au fil du morceau. Fais-le glisser au doigt pour avancer ou reculer.
+- **Anneau du bas = volume** : une molette autour de l'objectif du bas. Fais-la tourner au doigt, avec un petit retour haptique à chaque cran.
+- **Boutons** : précédent / lecture / suivant. Quand l'app ne gère pas « suivant » (souvent le cas d'une vidéo seule dans Brave), ils deviennent **−10 / +10 s**. Glisser ← → fait aussi ±10 s. **Appui long : fermer** (l'écran Xiaomi revient).
 
 L'interface suit le style des réglages HyperOS (mode clair et sombre) et la langue du téléphone (anglais ou français).
 

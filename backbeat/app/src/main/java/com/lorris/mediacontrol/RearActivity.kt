@@ -111,9 +111,7 @@ class RearActivity : Activity() {
         window.attributes = window.attributes.apply {
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
         }
-        val view = NeonPlayerView(this)
-        view.mode = if (Prefs.badgeMode(this)) NeonPlayerView.Mode.BADGE else NeonPlayerView.Mode.VISUALIZER
-        view.onModeChanged = { m -> Prefs.setBadgeMode(this, m == NeonPlayerView.Mode.BADGE) }
+        val view = AuraPlayerView(this)
         view.longPressAction = {
             AppLog.i("Appui long : fermeture du lecteur")
             finish()

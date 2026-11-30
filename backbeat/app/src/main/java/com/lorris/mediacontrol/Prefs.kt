@@ -8,7 +8,6 @@ object Prefs {
     private const val REAR_LAST = "rear_last"
     private const val KEEP_LIT = "keep_lit"
     private const val GUARD_XIAOMI = "guard_xiaomi"
-    private const val BADGE = "badge_mode"
     private const val SAVED_TIMEOUT = "saved_timeout"
 
     private fun p(c: Context): SharedPreferences =
@@ -39,12 +38,6 @@ object Prefs {
 
     fun setGuardXiaomi(c: Context, value: Boolean) {
         p(c).edit().putBoolean(GUARD_XIAOMI, value).apply()
-    }
-
-    fun badgeMode(c: Context): Boolean = p(c).getBoolean(BADGE, false)
-
-    fun setBadgeMode(c: Context, value: Boolean) {
-        p(c).edit().putBoolean(BADGE, value).apply()
     }
 
     /** Xiaomi's own rear timeout before we changed it ("null" if it was unset). */

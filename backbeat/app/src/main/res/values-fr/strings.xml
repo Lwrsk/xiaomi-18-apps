@@ -1,6 +1,6 @@
 <resources>
     <string name="subtitle">Ta musique, au dos</string>
-    <string name="preview_caption">Aperçu en direct · touche pour changer de vue · glisse ← → pour ±10 s</string>
+    <string name="preview_caption">Aperçu en direct · fais glisser l\'anneau du haut pour avancer, celui du bas pour le volume</string>
 
     <string name="action_send">Afficher au dos</string>
     <string name="action_bring_back">Ramener</string>
@@ -36,8 +36,6 @@
     <string name="opt_keep_lit_sum">5 minutes tant que le lecteur est affiché</string>
     <string name="opt_guard">Rester devant l\'écran Xiaomi</string>
     <string name="opt_guard_sum">Empêche HyperOS de fermer le lecteur quand le dos s\'assombrit</string>
-    <string name="opt_badge">Démarrer en vue badge</string>
-    <string name="opt_badge_sum">Compteur de lecture et pastille compacte au lieu du visualiseur</string>
 
     <string name="section_troubleshooting">Dépannage</string>
     <string name="diag_open_player">Ouvrir le lecteur en plein écran</string>
@@ -72,10 +70,4 @@
     <string name="np_nothing">Aucune lecture</string>
     <string name="np_nothing_hint">Lance une vidéo ou de la musique</string>
     <string name="np_live">EN DIRECT</string>
-    <string name="np_continuous">LECTURE CONTINUE</string>
-    <string name="np_access_badge">ACCÈS AUX NOTIFICATIONS REQUIS</string>
-    <plurals name="np_media_count">
-        <item quantity="one">%d MÉDIA</item>
-        <item quantity="other">%d MÉDIAS</item>
-    </plurals>
 </resources>

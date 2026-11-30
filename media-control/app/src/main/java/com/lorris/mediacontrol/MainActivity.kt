@@ -1,6 +1,7 @@
 package com.lorris.mediacontrol
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.app.NotificationManager
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -8,25 +9,29 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
-import android.graphics.Color
+import android.content.res.Configuration
 import android.graphics.Outline
 import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.text.InputType
+import android.util.TypedValue
+import android.view.Gravity
 import android.view.View
 import android.view.View.MeasureSpec
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
 import android.view.WindowInsets
-import android.widget.Button
-import android.widget.CheckBox
+import android.view.WindowInsetsController
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -34,29 +39,41 @@ import android.widget.Toast
 import rikka.shizuku.Shizuku
 import kotlin.concurrent.thread
 
-/** Setup and testing, on the main screen. */
+/** Setup and testing, on the main screen, laid out like HyperOS's own settings. */
 class MainActivity : Activity() {
 
     private companion object {
         const val SHIZUKU_PACKAGE = "moe.shizuku.privileged.api"
         const val REQUEST_SHIZUKU = 42
-        val BG = 0xFF050816.toInt()
-        val CARD = 0xFF0E1440.toInt()
-        val CARD_STROKE = 0xFF27307A.toInt()
-        val CYAN = 0xFF00E5FF.toInt()
-        val LILAC = 0xFFB9A6FF.toInt()
-        val DIM = 0xFF8C95C4.toInt()
-        val OK = 0xFF4CFFB0.toInt()
-        val WARN = 0xFFFF6B9A.toInt()
     }
 
+    /** A settings row: title, summary under it, and a value or a switch on the right. */
+    private class Row(val view: View, val summary: TextView, val value: TextView?, val switch: HyperSwitch?)
+
+    private enum class ShizukuState { MISSING, STOPPED, OLD, DENIED, READY }
+
     private val main = Handler(Looper.getMainLooper())
-    private lateinit var accessStatus: TextView
-    private lateinit var shizukuStatus: TextView
-    private lateinit var rearStatus: TextView
+
+    private val colorBg by lazy { getColor(R.color.hyper_bg) }
+    private val colorCard by lazy { getColor(R.color.hyper_card) }
+    private val colorText by lazy { getColor(R.color.hyper_text) }
+    private val colorSummary by lazy { getColor(R.color.hyper_summary) }
+    private val colorAccent by lazy { getColor(R.color.hyper_accent) }
+    private val colorOnAccent by lazy { getColor(R.color.hyper_on_accent) }
+    private val colorSecondary by lazy { getColor(R.color.hyper_secondary) }
+    private val colorPress by lazy { getColor(R.color.hyper_press) }
+    private val medium by lazy { Typeface.create(Typeface.DEFAULT, 500, false) }
+    private val semibold by lazy { Typeface.create(Typeface.DEFAULT, 600, false) }
+
+    private lateinit var preview: NeonPlayerView
+    private lateinit var notifRow: Row
+    private lateinit var shizukuRow: Row
+    private lateinit var rearRow: Row
+    private lateinit var badgeRow: Row
+    private lateinit var diagRow: Row
+    private lateinit var diagCard: View
     private lateinit var displaysView: TextView
     private lateinit var logView: TextView
-    private lateinit var overrideInput: EditText
 
     private val binderReceived = Shizuku.OnBinderReceivedListener { main.post { refreshStatus() } }
     private val binderDead = Shizuku.OnBinderDeadListener { main.post { refreshStatus() } }
@@ -75,6 +92,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         MediaHub.init(this)
         setContentView(buildUi())
+        applySystemBarStyle()
         Shizuku.addBinderReceivedListenerSticky(binderReceived)
         Shizuku.addBinderDeadListener(binderDead)
         Shizuku.addRequestPermissionResultListener(permissionResult)
@@ -95,17 +113,18 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
-    // UI
+    // Layout
 
     private fun buildUi(): View {
         val scroll = ScrollView(this).apply {
-            setBackgroundColor(BG)
+            setBackgroundColor(colorBg)
             isFillViewport = true
             clipToPadding = false
+            isVerticalScrollBarEnabled = false
         }
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(12), dp(16), dp(28))
+            setPadding(0, 0, 0, dp(32))
         }
         scroll.addView(col, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         scroll.setOnApplyWindowInsetsListener { v, insets ->
@@ -114,10 +133,13 @@ class MainActivity : Activity() {
             insets
         }
 
-        col.addView(label("Media Control", 26f, Color.WHITE, bold = true))
-        col.addView(label("Lecteur néon pour l'écran arrière", 14f, LILAC))
+        // Large title, as in HyperOS's apps.
+        col.addView(text(getString(R.string.app_name), 30f, colorText, semibold), margins(start = 26, top = 36, end = 26))
+        col.addView(text(getString(R.string.subtitle), 14f, colorSummary), margins(start = 26, top = 4, end = 26))
 
-        // Live preview, with the rear display's proportions (976 × 596).
+        // Rear screen preview.
+        val previewCard = card()
+        previewCard.setPadding(dp(14), dp(14), dp(14), dp(12))
         val frame = object : FrameLayout(this@MainActivity) {
             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
                 val w = MeasureSpec.getSize(widthMeasureSpec)
@@ -128,112 +150,164 @@ class MainActivity : Activity() {
                 )
             }
         }
+        frame.setBackgroundColor(getColor(R.color.hyper_preview_frame))
         frame.outlineProvider = object : ViewOutlineProvider() {
             override fun getOutline(view: View, outline: Outline) {
+                // The rear display's corners: 101 px of its 596 px height.
                 outline.setRoundRect(0, 0, view.width, view.height, view.height * 0.17f)
             }
         }
         frame.clipToOutline = true
-        val preview = NeonPlayerView(this)
+        preview = NeonPlayerView(this)
         preview.mode = if (Prefs.badgeMode(this)) NeonPlayerView.Mode.BADGE else NeonPlayerView.Mode.VISUALIZER
-        preview.onModeChanged = { m -> Prefs.setBadgeMode(this, m == NeonPlayerView.Mode.BADGE) }
-        frame.addView(preview, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-        col.addView(frame, lp(top = 16))
-        col.addView(
-            label("Aperçu en direct · touche le fond : visualiseur ⇄ badge · glisse ← → : ±10 s", 12f, DIM),
-            lp(top = 6),
-        )
-
-        // 1. Notification access
-        val c1 = card(col, "1 · Accès aux notifications")
-        accessStatus = label("", 14f, Color.WHITE)
-        c1.addView(accessStatus, lp(top = 6))
-        c1.addView(label("Android l'exige pour lire et piloter la lecture en cours (Brave, Spotify, VLC…). Rien n'est lu d'autre.", 12f, DIM), lp(top = 4))
-        c1.addView(button("Autoriser l'accès", primary = true) { grantNotificationAccess() }, lp(top = 10))
-
-        // 2. Shizuku
-        val c2 = card(col, "2 · Shizuku (droits ADB, sans root)")
-        shizukuStatus = label("", 14f, Color.WHITE)
-        c2.addView(shizukuStatus, lp(top = 6))
-        c2.addView(label("HyperOS n'autorise pas les applis normales sur l'écran arrière : Shizuku permet de l'y placer. À relancer après chaque redémarrage du téléphone.", 12f, DIM), lp(top = 4))
-        c2.addView(row(button("Autoriser", primary = true) { requestShizuku() }, button("Ouvrir Shizuku") { openShizuku() }), lp(top = 10))
-
-        // 3. Rear display
-        val c3 = card(col, "3 · Écran arrière")
-        rearStatus = label("", 14f, Color.WHITE)
-        c3.addView(rearStatus, lp(top = 6))
-        c3.addView(checkBox("Garder le dos allumé 5 min", Prefs.keepLit(this)) { Prefs.setKeepLit(this, it) }, lp(top = 6))
-        c3.addView(checkBox("Empêcher l'écran Xiaomi de reprendre la main", Prefs.guardXiaomi(this)) { Prefs.setGuardXiaomi(this, it) })
-        c3.addView(row(button("Envoyer au dos ▶", primary = true) { RearLauncher.send(this) }, button("Ramener") { RearLauncher.bringBack(this) }), lp(top = 10))
-        c3.addView(label("Au dos : appui long n'importe où pour fermer.", 12f, DIM), lp(top = 6))
-        overrideInput = EditText(this).apply {
-            hint = "auto"
-            inputType = InputType.TYPE_CLASS_NUMBER
-            setTextColor(Color.WHITE)
-            setHintTextColor(DIM)
-            setText(Prefs.rearIdOverride(this@MainActivity)?.toString() ?: "")
+        preview.onModeChanged = { m ->
+            Prefs.setBadgeMode(this, m == NeonPlayerView.Mode.BADGE)
+            if (::badgeRow.isInitialized) badgeRow.switch?.setChecked(m == NeonPlayerView.Mode.BADGE, true)
         }
-        c3.addView(label("Numéro d'écran forcé (vide = automatique)", 12f, DIM), lp(top = 12))
-        c3.addView(row(overrideInput, button("Appliquer") { applyOverride() }))
-
-        // Diagnostic
-        val c4 = card(col, "Diagnostic")
-        displaysView = label("", 12f, Color.WHITE, mono = true)
-        c4.addView(displaysView, lp(top = 6))
-        c4.addView(label("Journal", 13f, CYAN, bold = true), lp(top = 12))
-        logView = label(AppLog.text(), 11f, LILAC, mono = true)
-        c4.addView(logView, lp(top = 4))
-        c4.addView(
-            row(
-                button("Copier le diagnostic") { copyDiagnostic() },
-                button("Lecteur plein écran") { startActivity(Intent(this, RearActivity::class.java)) },
-            ),
-            lp(top = 10),
+        frame.addView(preview, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        previewCard.addView(frame)
+        previewCard.addView(
+            text(getString(R.string.preview_caption), 12f, colorSummary).apply { gravity = Gravity.CENTER },
+            margins(top = 10),
         )
+        col.addView(previewCard, margins(start = 14, top = 22, end = 14))
+
+        // Main actions.
+        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        actions.addView(
+            pillButton(getString(R.string.action_send), primary = true) { RearLauncher.send(this) },
+            LinearLayout.LayoutParams(0, dp(50), 1.4f),
+        )
+        actions.addView(
+            pillButton(getString(R.string.action_bring_back), primary = false) { RearLauncher.bringBack(this) },
+            LinearLayout.LayoutParams(0, dp(50), 1f).apply { marginStart = dp(10) },
+        )
+        col.addView(actions, margins(start = 14, top = 14, end = 14))
+
+        // Setup.
+        col.addView(sectionHeader(getString(R.string.section_setup)))
+        val setup = card()
+        notifRow = row(setup, getString(R.string.notif_title), withValue = true) { grantNotificationAccess() }
+        shizukuRow = row(setup, getString(R.string.shizuku_title), withValue = true) { onShizukuRow() }
+        rearRow = row(setup, getString(R.string.rear_title), withValue = true) { chooseRearDisplay() }
+        col.addView(setup, margins(start = 14, end = 14))
+
+        // Options.
+        col.addView(sectionHeader(getString(R.string.section_options)))
+        val options = card()
+        switchRow(options, getString(R.string.opt_keep_lit), getString(R.string.opt_keep_lit_sum), Prefs.keepLit(this)) {
+            Prefs.setKeepLit(this, it)
+        }
+        switchRow(options, getString(R.string.opt_guard), getString(R.string.opt_guard_sum), Prefs.guardXiaomi(this)) {
+            Prefs.setGuardXiaomi(this, it)
+        }
+        badgeRow = switchRow(options, getString(R.string.opt_badge), getString(R.string.opt_badge_sum), Prefs.badgeMode(this)) {
+            Prefs.setBadgeMode(this, it)
+            preview.mode = if (it) NeonPlayerView.Mode.BADGE else NeonPlayerView.Mode.VISUALIZER
+        }
+        col.addView(options, margins(start = 14, end = 14))
+
+        // Troubleshooting.
+        col.addView(sectionHeader(getString(R.string.section_troubleshooting)))
+        val trouble = card()
+        row(trouble, getString(R.string.diag_open_player), getString(R.string.diag_open_player_sum), chevron = true) {
+            startActivity(Intent(this, RearActivity::class.java))
+        }
+        diagRow = row(trouble, getString(R.string.diag_title), getString(R.string.diag_sum), withValue = true) { toggleDiagnostic() }
+        row(trouble, getString(R.string.diag_copy), getString(R.string.diag_copy_sum), chevron = true) { copyDiagnostic() }
+        col.addView(trouble, margins(start = 14, end = 14))
+
+        val diag = card()
+        diag.setPadding(dp(20), dp(16), dp(20), dp(18))
+        diag.addView(text(getString(R.string.diag_displays), 13f, colorText, medium))
+        displaysView = text("", 11f, colorSummary).apply { typeface = Typeface.MONOSPACE }
+        diag.addView(displaysView, margins(top = 4))
+        diag.addView(text(getString(R.string.diag_log), 13f, colorText, medium), margins(top = 14))
+        logView = text(AppLog.text(), 11f, colorSummary).apply {
+            typeface = Typeface.MONOSPACE
+            setTextIsSelectable(true)
+        }
+        diag.addView(logView, margins(top = 4))
+        diag.visibility = View.GONE
+        diagCard = diag
+        col.addView(diag, margins(start = 14, top = 10, end = 14))
+        diagRow.value?.text = getString(R.string.value_show)
+
+        col.addView(text(getString(R.string.footer), 12f, colorSummary), margins(start = 28, top = 18, end = 28))
         return scroll
     }
 
+    private fun applySystemBarStyle() {
+        val night = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        val light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+        window.insetsController?.setSystemBarsAppearance(if (night) 0 else light, light)
+    }
+
+    // State
+
     private fun refreshStatus() {
+        if (!::notifRow.isInitialized) return
+
         val component = ComponentName(this, MediaListenerService::class.java)
         val granted = getSystemService(NotificationManager::class.java)?.isNotificationListenerAccessGranted(component) == true
-        setStatus(accessStatus, if (granted) "✔ Accès accordé" else "✖ Pas encore autorisé", granted)
+        notifRow.summary.text = getString(if (granted) R.string.notif_sum_on else R.string.notif_sum_off)
+        setValue(notifRow, getString(if (granted) R.string.value_allowed else R.string.value_allow), action = !granted)
 
-        val (shizukuText, shizukuOk) = shizukuState()
-        setStatus(shizukuStatus, shizukuText, shizukuOk)
+        when (shizukuState()) {
+            ShizukuState.MISSING -> setShizuku(R.string.shizuku_sum_missing, R.string.value_get, true)
+            ShizukuState.STOPPED -> setShizuku(R.string.shizuku_sum_stopped, R.string.value_open, true)
+            ShizukuState.OLD -> setShizuku(R.string.shizuku_sum_old, R.string.value_update, true)
+            ShizukuState.DENIED -> setShizuku(R.string.shizuku_sum_denied, R.string.value_allow, true)
+            ShizukuState.READY -> setShizuku(R.string.shizuku_sum_ready, R.string.value_ready, false)
+        }
 
         val displays = RearDisplays.list(this)
         val rear = RearDisplays.find(this)
         val info = displays.firstOrNull { it.id == rear }
-        val forced = Prefs.rearIdOverride(this) != null
-        val rearText = when {
-            rear == null -> "✖ Aucun écran arrière détecté"
-            info != null -> "✔ Écran #${info.id} · ${info.width}×${info.height}" + if (forced) " (forcé)" else ""
-            else -> "✖ Écran #$rear forcé, mais introuvable"
+        val manual = Prefs.rearIdOverride(this) != null
+        if (info != null) {
+            rearRow.summary.text = getString(R.string.rear_sum_found, info.id, info.width, info.height)
+            setValue(rearRow, getString(if (manual) R.string.value_manual else R.string.value_auto), action = false)
+        } else {
+            rearRow.summary.text = getString(R.string.rear_sum_missing)
+            setValue(rearRow, getString(R.string.value_choose), action = true)
         }
-        setStatus(rearStatus, rearText, rear != null && info != null)
-        displaysView.text = "Écrans vus par Android :\n" + displays.joinToString("\n") { it.describe() }
+
+        displaysView.text = displays.joinToString("\n") { it.describe() }
         logView.text = AppLog.text()
     }
 
-    private fun shizukuState(): Pair<String, Boolean> {
-        val installed = try {
-            @Suppress("DEPRECATION")
-            packageManager.getPackageInfo(SHIZUKU_PACKAGE, 0)
-            true
-        } catch (e: PackageManager.NameNotFoundException) {
-            false
-        }
+    private fun setShizuku(summary: Int, value: Int, action: Boolean) {
+        shizukuRow.summary.text = getString(summary)
+        setValue(shizukuRow, getString(value), action)
+    }
+
+    private fun setValue(row: Row, value: String, action: Boolean) {
+        val v = row.value ?: return
+        v.text = value
+        v.setTextColor(if (action) colorAccent else colorSummary)
+        v.typeface = if (action) medium else Typeface.DEFAULT
+    }
+
+    private fun shizukuState(): ShizukuState {
         if (!Shell.available()) {
-            return (if (installed) "✖ Shizuku installé mais pas démarré" else "✖ Shizuku n'est pas installé") to false
+            val installed = try {
+                @Suppress("DEPRECATION")
+                packageManager.getPackageInfo(SHIZUKU_PACKAGE, 0)
+                true
+            } catch (e: PackageManager.NameNotFoundException) {
+                false
+            }
+            return if (installed) ShizukuState.STOPPED else ShizukuState.MISSING
         }
         return try {
             when {
-                Shizuku.isPreV11() -> "✖ Version de Shizuku trop ancienne" to false
-                Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED -> "✖ Media Control pas encore autorisé" to false
-                else -> "✔ Prêt" to true
+                Shizuku.isPreV11() -> ShizukuState.OLD
+                Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED -> ShizukuState.DENIED
+                else -> ShizukuState.READY
             }
         } catch (e: Throwable) {
-            "✖ ${e.message}" to false
+            ShizukuState.STOPPED
         }
     }
 
@@ -259,26 +333,18 @@ class MainActivity : Activity() {
         } catch (e: Exception) {
             startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         }
-        Toast.makeText(
-            this,
-            "Option grisée ? Infos de l'appli → ⋮ → Autoriser les paramètres restreints. Ou autorise d'abord Shizuku : un tap suffit.",
-            Toast.LENGTH_LONG,
-        ).show()
+        Toast.makeText(this, R.string.toast_restricted, Toast.LENGTH_LONG).show()
     }
 
-    private fun requestShizuku() {
-        if (!Shell.available()) {
-            openShizuku()
-            return
-        }
-        try {
-            when {
-                Shizuku.isPreV11() -> Toast.makeText(this, "Mets Shizuku à jour", Toast.LENGTH_LONG).show()
-                Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED -> refreshStatus()
-                else -> Shizuku.requestPermission(REQUEST_SHIZUKU)
+    private fun onShizukuRow() {
+        when (shizukuState()) {
+            ShizukuState.DENIED -> try {
+                Shizuku.requestPermission(REQUEST_SHIZUKU)
+            } catch (e: Throwable) {
+                AppLog.i("Shizuku : ${e.message}")
             }
-        } catch (e: Throwable) {
-            AppLog.i("Shizuku : ${e.message}")
+            ShizukuState.READY -> refreshStatus()
+            else -> openShizuku()
         }
     }
 
@@ -288,102 +354,175 @@ class MainActivity : Activity() {
         try {
             startActivity(intent)
         } catch (e: Exception) {
-            Toast.makeText(this, "Installe Shizuku depuis le Play Store", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, R.string.toast_get_shizuku, Toast.LENGTH_LONG).show()
         }
     }
 
-    private fun applyOverride() {
-        val id = overrideInput.text.toString().trim().toIntOrNull()
+    private fun chooseRearDisplay() {
+        val input = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER
+            hint = getString(R.string.value_auto)
+            setText(Prefs.rearIdOverride(this@MainActivity)?.toString() ?: "")
+        }
+        val box = FrameLayout(this).apply {
+            setPadding(dp(24), dp(4), dp(24), 0)
+            addView(input)
+        }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.dialog_rear_title)
+            .setMessage(R.string.dialog_rear_msg)
+            .setView(box)
+            .setPositiveButton(R.string.dialog_ok) { _, _ -> setRearOverride(input.text.toString().trim().toIntOrNull()) }
+            .setNeutralButton(R.string.dialog_auto) { _, _ -> setRearOverride(null) }
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .show()
+    }
+
+    private fun setRearOverride(id: Int?) {
         Prefs.setRearIdOverride(this, id)
         AppLog.i(if (id == null) "Écran arrière : automatique" else "Écran arrière forcé : #$id")
         refreshStatus()
     }
 
+    private fun toggleDiagnostic() {
+        val show = diagCard.visibility != View.VISIBLE
+        diagCard.visibility = if (show) View.VISIBLE else View.GONE
+        diagRow.value?.text = getString(if (show) R.string.value_hide else R.string.value_show)
+        if (show) refreshStatus()
+    }
+
     private fun copyDiagnostic() {
+        refreshStatus()
         val text = buildString {
             appendLine("Media Control — diagnostic")
-            appendLine("Notifications : ${accessStatus.text}")
-            appendLine("Shizuku : ${shizukuStatus.text}")
-            appendLine("Écran arrière : ${rearStatus.text}")
+            appendLine("${getString(R.string.notif_title)} : ${notifRow.value?.text} · ${notifRow.summary.text}")
+            appendLine("Shizuku : ${shizukuRow.value?.text} · ${shizukuRow.summary.text}")
+            appendLine("${getString(R.string.rear_title)} : ${rearRow.summary.text} (${rearRow.value?.text})")
             appendLine()
+            appendLine(getString(R.string.diag_displays) + " :")
             appendLine(displaysView.text)
             appendLine()
             append(AppLog.text())
         }
+        // Android shows its own "copied" confirmation.
         getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Media Control", text))
-        Toast.makeText(this, "Diagnostic copié", Toast.LENGTH_SHORT).show()
     }
 
-    // Small view helpers
+    // HyperOS-style building blocks
 
-    private fun card(parent: LinearLayout, title: String): LinearLayout {
-        val c = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(12), dp(14), dp(14))
-            background = GradientDrawable().apply {
-                setColor(CARD)
-                cornerRadius = dp(16).toFloat()
-                setStroke(dp(1), CARD_STROKE)
-            }
+    private fun card(): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        background = GradientDrawable().apply {
+            setColor(colorCard)
+            cornerRadius = dp(20).toFloat()
         }
-        c.addView(label(title, 16f, CYAN, bold = true))
-        parent.addView(c, lp(top = 14))
-        return c
+        clipToOutline = true // keeps the rows' press highlight inside the rounded corners
     }
 
-    private fun label(s: String, sizeSp: Float, color: Int, bold: Boolean = false, mono: Boolean = false): TextView =
-        TextView(this).apply {
-            text = s
-            textSize = sizeSp
-            setTextColor(color)
-            typeface = when {
-                mono -> Typeface.MONOSPACE
-                bold -> Typeface.DEFAULT_BOLD
-                else -> Typeface.DEFAULT
-            }
+    private fun sectionHeader(title: String): TextView =
+        text(title, 13f, colorSummary).apply {
+            setPadding(dp(28), dp(24), dp(28), dp(8))
         }
 
-    private fun button(s: String, primary: Boolean = false, onClick: () -> Unit): Button =
-        Button(this).apply {
-            text = s
-            isAllCaps = false
-            textSize = 14f
-            setTextColor(if (primary) BG else Color.WHITE)
-            background = GradientDrawable().apply {
-                cornerRadius = dp(24).toFloat()
-                if (primary) setColor(CYAN) else setStroke(dp(1), CYAN)
+    private fun row(
+        parent: LinearLayout,
+        title: String,
+        summary: String = "",
+        withValue: Boolean = false,
+        chevron: Boolean = false,
+        onClick: () -> Unit,
+    ): Row = buildRow(parent, title, summary, withValue, chevron, null, onClick)
+
+    private fun switchRow(
+        parent: LinearLayout,
+        title: String,
+        summary: String,
+        checked: Boolean,
+        onChange: (Boolean) -> Unit,
+    ): Row {
+        val sw = HyperSwitch(this)
+        sw.setChecked(checked, false)
+        return buildRow(parent, title, summary, withValue = false, chevron = false, switch = sw) {
+            val now = !sw.isChecked
+            sw.setChecked(now, true)
+            onChange(now)
+        }
+    }
+
+    private fun buildRow(
+        parent: LinearLayout,
+        title: String,
+        summary: String,
+        withValue: Boolean,
+        chevron: Boolean,
+        switch: HyperSwitch?,
+        onClick: () -> Unit,
+    ): Row {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(64)
+            setPadding(dp(20), dp(14), dp(18), dp(14))
+            background = RippleDrawable(ColorStateList.valueOf(colorPress), null, ColorDrawable(colorCard))
+            isClickable = true
+            setOnClickListener { onClick() }
+        }
+        val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        texts.addView(text(title, 16f, colorText))
+        val summaryView = text(summary, 12.5f, colorSummary)
+        summaryView.visibility = if (summary.isEmpty() && !withValue) View.GONE else View.VISIBLE
+        texts.addView(summaryView, margins(top = 2))
+        row.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+
+        var valueView: TextView? = null
+        if (withValue) {
+            valueView = text("", 14f, colorSummary).apply { maxLines = 1 }
+            row.addView(valueView, wrap(start = 12))
+        }
+        if (chevron || withValue) {
+            val icon = ImageView(this).apply { setImageResource(R.drawable.ic_chevron) }
+            row.addView(icon, LinearLayout.LayoutParams(dp(16), dp(16)).apply { marginStart = dp(4) })
+        }
+        if (switch != null) {
+            row.addView(switch, wrap(start = 12))
+        }
+        parent.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        return Row(row, summaryView, valueView, switch)
+    }
+
+    private fun pillButton(label: String, primary: Boolean, onClick: () -> Unit): TextView =
+        text(label, 16f, if (primary) colorOnAccent else colorText, medium).apply {
+            gravity = Gravity.CENTER
+            maxLines = 1
+            val shape = GradientDrawable().apply {
+                setColor(if (primary) colorAccent else colorSecondary)
+                cornerRadius = dp(18).toFloat()
             }
-            setPadding(dp(14), dp(8), dp(14), dp(8))
+            background = RippleDrawable(ColorStateList.valueOf(colorPress), shape, null)
+            isClickable = true
             setOnClickListener { onClick() }
         }
 
-    private fun checkBox(s: String, checked: Boolean, onChange: (Boolean) -> Unit): CheckBox =
-        CheckBox(this).apply {
+    private fun text(s: String, sizeSp: Float, color: Int, face: Typeface = Typeface.DEFAULT): TextView =
+        TextView(this).apply {
             text = s
-            setTextColor(Color.WHITE)
-            buttonTintList = ColorStateList.valueOf(CYAN)
-            isChecked = checked
-            setOnCheckedChangeListener { _, value -> onChange(value) }
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp)
+            setTextColor(color)
+            typeface = face
         }
 
-    private fun row(vararg views: View): LinearLayout = LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL
-        views.forEachIndexed { i, v ->
-            addView(v, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                if (i > 0) marginStart = dp(8)
-            })
-        }
-    }
-
-    private fun lp(top: Int = 0): LinearLayout.LayoutParams =
+    private fun margins(start: Int = 0, top: Int = 0, end: Int = 0, bottom: Int = 0): LinearLayout.LayoutParams =
         LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            marginStart = dp(start)
             topMargin = dp(top)
+            marginEnd = dp(end)
+            bottomMargin = dp(bottom)
         }
 
-    private fun setStatus(view: TextView, text: String, ok: Boolean) {
-        view.text = text
-        view.setTextColor(if (ok) OK else WARN)
-    }
+    private fun wrap(start: Int = 0): LinearLayout.LayoutParams =
+        LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            marginStart = dp(start)
+        }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 }

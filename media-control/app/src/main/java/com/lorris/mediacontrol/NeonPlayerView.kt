@@ -129,6 +129,15 @@ class NeonPlayerView @JvmOverloads constructor(
     private val medium = Typeface.create(Typeface.SANS_SERIF, 500, false)
     private val regular = Typeface.create(Typeface.SANS_SERIF, 400, false)
 
+    private val strBrand = context.getString(R.string.np_brand)
+    private val strAccessNeeded = context.getString(R.string.np_access_needed)
+    private val strAccessHint = context.getString(R.string.np_access_hint)
+    private val strNothing = context.getString(R.string.np_nothing)
+    private val strNothingHint = context.getString(R.string.np_nothing_hint)
+    private val strLive = context.getString(R.string.np_live)
+    private val strContinuous = context.getString(R.string.np_continuous)
+    private val strAccessBadge = context.getString(R.string.np_access_badge)
+
     private val gestures = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
         override fun onDown(e: MotionEvent): Boolean = true
 
@@ -273,16 +282,16 @@ class NeonPlayerView @JvmOverloads constructor(
         val bmp = st.art
         if (st.active && bmp != null && !bmp.isRecycled) drawArtwork(c, bmp) else drawCassette(c, t)
 
-        val app = if (st.active) st.appLabel.uppercase(Locale.getDefault()) else "MEDIA CONTROL"
+        val app = if (st.active) st.appLabel.uppercase(Locale.getDefault()) else strBrand
         val title = when {
-            !st.access -> "Accès requis"
+            !st.access -> strAccessNeeded
             st.active -> st.title.ifBlank { st.appLabel }
-            else -> "Aucune lecture"
+            else -> strNothing
         }
         val sub = when {
-            !st.access -> "Autorise l'accès aux notifications dans l'app"
+            !st.access -> strAccessHint
             st.active -> st.artist
-            else -> "Lance une vidéo ou de la musique"
+            else -> strNothingHint
         }
 
         val eqW = sApp * 1.6f
@@ -443,7 +452,7 @@ class NeonPlayerView @JvmOverloads constructor(
         textStyle(sTimes, DIM, regular, align = Paint.Align.RIGHT)
         val right = when {
             st.active && dur > 0L -> fmt(dur)
-            st.active -> "EN DIRECT"
+            st.active -> strLive
             else -> "--:--"
         }
         c.drawText(right, infoR, yTimes, tp)
@@ -514,10 +523,9 @@ class NeonPlayerView @JvmOverloads constructor(
         c.drawText(fmtLong(MediaHub.sessionPlayMs()), w / 2f, yTimer, tp)
         val n = MediaHub.sessionItems()
         val label = when {
-            !st.access -> "ACCÈS AUX NOTIFICATIONS REQUIS"
-            n > 1 -> "LECTURE CONTINUE · $n MÉDIAS"
-            n == 1 -> "LECTURE CONTINUE · 1 MÉDIA"
-            else -> "LECTURE CONTINUE"
+            !st.access -> strAccessBadge
+            n > 0 -> "$strContinuous · " + resources.getQuantityString(R.plurals.np_media_count, n, n)
+            else -> strContinuous
         }
         textStyle(sTimer * 0.2f, DIM, medium, spacing = 0.2f, align = Paint.Align.CENTER)
         c.drawText(ellipsize(label, w * 0.9f), w / 2f, yTimerLabel, tp)
@@ -549,12 +557,12 @@ class NeonPlayerView @JvmOverloads constructor(
         val tr = pillRect.right - pr * 0.8f
         val title = when {
             st.active -> st.title.ifBlank { st.appLabel }
-            st.access -> "Aucune lecture"
-            else -> "Accès requis"
+            st.access -> strNothing
+            else -> strAccessNeeded
         }
         textStyle(pillRect.height() * 0.24f, TEXT, bold)
         drawMarquee(c, title, tl, tr, dcy - pillRect.height() * 0.02f, t)
-        val sub = if (st.active) listOf(st.appLabel, st.artist).filter { it.isNotBlank() }.joinToString(" · ") else "Media Control"
+        val sub = if (st.active) listOf(st.appLabel, st.artist).filter { it.isNotBlank() }.joinToString(" · ") else context.getString(R.string.app_name)
         textStyle(pillRect.height() * 0.17f, LILAC, regular)
         c.drawText(ellipsize(sub, tr - tl), tl, dcy + pillRect.height() * 0.26f, tp)
     }

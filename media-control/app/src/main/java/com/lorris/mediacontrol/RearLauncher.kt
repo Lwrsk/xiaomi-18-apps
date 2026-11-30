@@ -22,7 +22,7 @@ object RearLauncher {
         val rear = RearDisplays.find(activity)
         if (rear == null) {
             AppLog.i("Aucun écran arrière trouvé")
-            toast(app, "Aucun écran arrière trouvé — voir Diagnostic")
+            toast(app, R.string.toast_no_rear)
             return
         }
         val existing = RearActivity.currentActivity()
@@ -59,7 +59,7 @@ object RearLauncher {
                 }
                 val m = Shell.startPlayer(pkg, Display.DEFAULT_DISPLAY, token)
                 AppLog.i("Ouverture sur l'écran principal : ${m.summary()}")
-                if (!m.ok) toast(app, "Échec du lancement — voir Diagnostic")
+                if (!m.ok) toast(app, R.string.toast_launch_failed)
             }
         } else {
             // Without Shizuku: ask Android directly. HyperOS usually refuses, but it costs nothing.
@@ -71,7 +71,7 @@ object RearLauncher {
                 AppLog.i("Sans Shizuku : lancement demandé sur l'écran #$rear")
             } catch (e: Exception) {
                 AppLog.i("Sans Shizuku : refusé (${e.javaClass.simpleName}: ${e.message})")
-                toast(app, "HyperOS refuse sans Shizuku — active-le (étape 2)")
+                toast(app, R.string.toast_needs_shizuku)
             }
         }
     }
@@ -86,7 +86,7 @@ object RearLauncher {
         }
         // Nothing showing: still undo anything left over (after a crash, say).
         if (!Shell.ready()) {
-            toast(app, "Rien au dos")
+            toast(app, R.string.toast_nothing_on_rear)
             return
         }
         val rear = RearDisplays.find(activity)
@@ -94,10 +94,10 @@ object RearLauncher {
             RearTweaks.restore(app)
             if (rear != null) AppLog.i("Écran Xiaomi rétabli : ${Shell.restoreXiaomiLauncher(rear).summary()}")
         }
-        toast(app, "Écran Xiaomi rétabli")
+        toast(app, R.string.toast_xiaomi_restored)
     }
 
-    private fun toast(context: Context, message: String) {
+    private fun toast(context: Context, message: Int) {
         main.post { Toast.makeText(context, message, Toast.LENGTH_LONG).show() }
     }
 }

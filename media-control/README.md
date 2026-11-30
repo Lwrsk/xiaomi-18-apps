@@ -6,13 +6,15 @@ App Android perso pour le **Xiaomi 18 Pro Max** : un lecteur néon sur l'écran 
 - **Vue badge** : le compteur de **lecture continue** (il se met en pause avec le média et repart de zéro après 5 min de pause), le nombre de médias lus, et une pastille lecture/pause.
 - **Gestes** : toucher le fond pour passer d'une vue à l'autre · glisser ← → : ±10 s · **appui long : fermer** (l'écran Xiaomi revient).
 
+L'interface suit le style des réglages HyperOS (mode clair et sombre) et la langue du téléphone (anglais ou français).
+
 Pas de permission internet. L'app lit seulement les sessions média déjà visibles dans le volet de notifications.
 
 ## Pourquoi Shizuku
 
 Les GenAI Apps de Xiaomi n'ont accès à aucune autre app, et HyperOS n'autorise pas les applis normales à s'afficher au dos. La méthode utilisée vient du projet libre [Mi Back Screen](https://github.com/totallynotkasai/mi-back-screen) (MIT, testé sur le 17 Pro Max) : une balise Xiaomi `miui.rear.policy` dans le manifeste, puis quelques commandes `am` lancées avec les droits ADB via [Shizuku](https://shizuku.rikka.app/). Pas besoin de root ni de débloquer le bootloader.
 
-> ⚠️ Pas encore testé sur un 18 Pro Max. Si ça coince, copie le **Diagnostic** de l'app (bouton en bas) et envoie-le-moi.
+> ⚠️ Pas encore testé sur un 18 Pro Max. Si ça coince, utilise **Dépannage → Copier le diagnostic** dans l'app et envoie-le-moi.
 
 ## 1. Récupérer l'APK
 
@@ -30,16 +32,16 @@ GitHub Actions le recompile à chaque push sur `main` (workflow `.github/workflo
 1. Installe l'APK (autorise l'installation depuis ton navigateur ou ton gestionnaire de fichiers).
 2. Installe **Shizuku** (Play Store), puis démarre-le via **Débogage sans fil** en suivant ses instructions (Options pour les développeurs activées, Wi-Fi requis). Il faudra le relancer après chaque redémarrage du téléphone.
 3. Ouvre **Media Control** :
-   - **2 · Shizuku → Autoriser** (accepte la demande de Shizuku) ;
-   - **1 · Accès aux notifications → Autoriser l'accès** : avec Shizuku prêt, un tap suffit. Sans Shizuku, Android peut griser l'option pour une app installée à la main : *Infos de l'appli → ⋮ → Autoriser les paramètres restreints*.
+   - **Configuration → Shizuku** (accepte la demande de Shizuku) ;
+   - **Configuration → Accès aux notifications** : avec Shizuku prêt, un tap suffit. Sans Shizuku, Android peut griser l'option pour une app installée à la main : *Infos de l'appli → ⋮ → Autoriser les paramètres restreints*.
 4. Dans Brave, active la **lecture en arrière-plan**, sinon la vidéo se coupe quand tu changes d'app ou que l'écran s'éteint.
-5. Lance une vidéo ou une musique, puis **3 · Écran arrière → Envoyer au dos ▶**.
+5. Lance une vidéo ou une musique, puis **Afficher au dos**.
 
 ## Options
 
 - **Garder le dos allumé 5 min** : allonge le délai d'extinction de l'écran arrière tant que le lecteur y est, et le remet à sa valeur d'origine quand il en sort.
 - **Empêcher l'écran Xiaomi de reprendre la main** : si l'écran Xiaomi est juste sous le lecteur, HyperOS retire le lecteur dès que le dos s'assombrit. L'app redémarre alors une fois l'appli du dos de Xiaomi, qui revient sans son écran (même astuce que Mi Back Screen).
-- **Numéro d'écran forcé** : si l'écran arrière n'est pas détecté automatiquement (voir la liste dans Diagnostic).
+- **Configuration → Écran arrière** : choisir l'écran à la main s'il n'est pas détecté (voir la liste dans Dépannage → Diagnostic).
 - **Ramener** : ferme le lecteur et remet l'écran Xiaomi.
 
 ## Bon à savoir
@@ -55,7 +57,8 @@ GitHub Actions le recompile à chaque push sur `main` (workflow `.github/workflo
 | `MediaHub.kt` | suit les sessions média et envoie les commandes |
 | `NeonPlayerView.kt` | tout le dessin néon et les gestes |
 | `RearActivity.kt` | le lecteur au dos (et son déplacement) |
-| `RearLauncher.kt` | « Envoyer au dos » / « Ramener » |
+| `RearLauncher.kt` | « Afficher au dos » / « Ramener » |
+| `HyperSwitch.kt` | interrupteur au style HyperOS |
 | `Shell.kt` | commandes Shizuku (`am start --display`, `am display move-stack`…) |
 | `RearDisplays.kt` | détection de l'écran arrière |
-| `MainActivity.kt` | écran de réglage, aperçu, diagnostic |
+| `MainActivity.kt` | écran de réglage façon HyperOS (clair/sombre), aperçu, diagnostic |

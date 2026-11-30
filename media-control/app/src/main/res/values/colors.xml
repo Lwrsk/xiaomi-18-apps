@@ -1,6 +1,19 @@
 <resources>
+    <!-- Rear player (neon) and launcher icon. -->
     <color name="navy">#FF050816</color>
     <color name="cyan">#FF00E5FF</color>
     <color name="magenta">#FFFF2BD6</color>
     <color name="violet">#FF8B5CFF</color>
+
+    <!-- HyperOS-style settings UI, light. Dark values are in values-night. -->
+    <color name="hyper_bg">#FFF7F7F7</color>
+    <color name="hyper_card">#FFFFFFFF</color>
+    <color name="hyper_text">#FF1A1A1A</color>
+    <color name="hyper_summary">#FF8C8C8C</color>
+    <color name="hyper_accent">#FF3482FF</color>
+    <color name="hyper_on_accent">#FFFFFFFF</color>
+    <color name="hyper_secondary">#FFEDEDED</color>
+    <color name="hyper_press">#14000000</color>
+    <color name="hyper_switch_off">#FFE1E1E1</color>
+    <color name="hyper_preview_frame">#FF0A0A0A</color>
 </resources>

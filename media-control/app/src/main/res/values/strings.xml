@@ -1,3 +1,84 @@
 <resources>
-    <string name="app_name">Media Control</string>
+    <string name="app_name" translatable="false">Media Control</string>
+    <string name="subtitle">Media controls on the rear screen</string>
+    <string name="preview_caption">Live preview · tap to switch view · swipe ← → for ±10 s</string>
+
+    <string name="action_send">Show on rear screen</string>
+    <string name="action_bring_back">Bring back</string>
+
+    <string name="section_setup">Setup</string>
+    <string name="notif_title">Notification access</string>
+    <string name="notif_sum_on">Only reads what\'s playing (Brave, Spotify, VLC…)</string>
+    <string name="notif_sum_off">Needed to read and control what\'s playing</string>
+    <string name="shizuku_title">Shizuku</string>
+    <string name="shizuku_sum_ready">ADB rights to place the player on the rear screen</string>
+    <string name="shizuku_sum_missing">Not installed</string>
+    <string name="shizuku_sum_stopped">Not running · start it in Shizuku</string>
+    <string name="shizuku_sum_old">Too old · update Shizuku</string>
+    <string name="shizuku_sum_denied">Media Control isn\'t allowed yet</string>
+    <string name="rear_title">Rear screen</string>
+    <string name="rear_sum_found">Display %1$d · %2$d × %3$d</string>
+    <string name="rear_sum_missing">Not found · choose a display</string>
+
+    <string name="value_allowed">Allowed</string>
+    <string name="value_allow">Allow</string>
+    <string name="value_ready">Ready</string>
+    <string name="value_open">Open</string>
+    <string name="value_get">Get</string>
+    <string name="value_update">Update</string>
+    <string name="value_auto">Auto</string>
+    <string name="value_manual">Manual</string>
+    <string name="value_choose">Choose</string>
+    <string name="value_show">Show</string>
+    <string name="value_hide">Hide</string>
+
+    <string name="section_options">Options</string>
+    <string name="opt_keep_lit">Keep rear screen on</string>
+    <string name="opt_keep_lit_sum">5 minutes while the player is shown</string>
+    <string name="opt_guard">Stay above Xiaomi\'s rear screen</string>
+    <string name="opt_guard_sum">Stops HyperOS from closing the player when the rear screen dims</string>
+    <string name="opt_badge">Start in badge view</string>
+    <string name="opt_badge_sum">Playback timer and a compact pill instead of the visualizer</string>
+
+    <string name="section_troubleshooting">Troubleshooting</string>
+    <string name="diag_open_player">Open player full screen</string>
+    <string name="diag_open_player_sum">Try it on the main screen</string>
+    <string name="diag_title">Diagnostic</string>
+    <string name="diag_sum">Displays and recent events</string>
+    <string name="diag_copy">Copy diagnostic</string>
+    <string name="diag_copy_sum">To paste it in a message</string>
+    <string name="diag_displays">Displays seen by Android</string>
+    <string name="diag_log">Log</string>
+
+    <string name="footer">On the rear screen, long press anywhere to close the player.\nRear screen method from the open source Mi Back Screen app (MIT).</string>
+
+    <string name="dialog_rear_title">Rear screen display</string>
+    <string name="dialog_rear_msg">Display number, as listed in Diagnostic. Choose Auto to detect it automatically.</string>
+    <string name="dialog_ok">OK</string>
+    <string name="dialog_auto">Auto</string>
+    <string name="dialog_cancel">Cancel</string>
+
+    <string name="toast_restricted">Greyed out? App info → ⋮ → Allow restricted settings. Or allow Shizuku first: then one tap is enough.</string>
+    <string name="toast_get_shizuku">Install Shizuku from the Play Store</string>
+    <string name="toast_no_rear">No rear screen found · see Diagnostic</string>
+    <string name="toast_launch_failed">Couldn\'t open the player · see Diagnostic</string>
+    <string name="toast_needs_shizuku">HyperOS refuses without Shizuku · allow it first</string>
+    <string name="toast_nothing_on_rear">Nothing on the rear screen</string>
+    <string name="toast_xiaomi_restored">Xiaomi rear screen restored</string>
+    <string name="toast_stranded">Couldn\'t move it to the rear screen · see Diagnostic</string>
+    <string name="toast_move_refused">HyperOS refused the move · see Diagnostic</string>
+
+    <!-- Rear player -->
+    <string name="np_brand">MEDIA CONTROL</string>
+    <string name="np_access_needed">Access needed</string>
+    <string name="np_access_hint">Allow notification access in the app</string>
+    <string name="np_nothing">Nothing playing</string>
+    <string name="np_nothing_hint">Play a video or some music</string>
+    <string name="np_live">LIVE</string>
+    <string name="np_continuous">CONTINUOUS PLAYBACK</string>
+    <string name="np_access_badge">NOTIFICATION ACCESS NEEDED</string>
+    <plurals name="np_media_count">
+        <item quantity="one">%d ITEM</item>
+        <item quantity="other">%d ITEMS</item>
+    </plurals>
 </resources>

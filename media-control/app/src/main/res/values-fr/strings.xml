@@ -1,0 +1,82 @@
+<resources>
+    <string name="subtitle">Les contrôles média sur l\'écran arrière</string>
+    <string name="preview_caption">Aperçu en direct · touche pour changer de vue · glisse ← → pour ±10 s</string>
+
+    <string name="action_send">Afficher au dos</string>
+    <string name="action_bring_back">Ramener</string>
+
+    <string name="section_setup">Configuration</string>
+    <string name="notif_title">Accès aux notifications</string>
+    <string name="notif_sum_on">Lit seulement la lecture en cours (Brave, Spotify, VLC…)</string>
+    <string name="notif_sum_off">Nécessaire pour lire et piloter la lecture en cours</string>
+    <string name="shizuku_title">Shizuku</string>
+    <string name="shizuku_sum_ready">Droits ADB pour placer le lecteur au dos</string>
+    <string name="shizuku_sum_missing">Non installé</string>
+    <string name="shizuku_sum_stopped">Arrêté · démarre-le dans Shizuku</string>
+    <string name="shizuku_sum_old">Trop ancien · mets Shizuku à jour</string>
+    <string name="shizuku_sum_denied">Media Control pas encore autorisé</string>
+    <string name="rear_title">Écran arrière</string>
+    <string name="rear_sum_found">Écran %1$d · %2$d × %3$d</string>
+    <string name="rear_sum_missing">Introuvable · choisis un écran</string>
+
+    <string name="value_allowed">Autorisé</string>
+    <string name="value_allow">Autoriser</string>
+    <string name="value_ready">Prêt</string>
+    <string name="value_open">Ouvrir</string>
+    <string name="value_get">Installer</string>
+    <string name="value_update">Mettre à jour</string>
+    <string name="value_auto">Auto</string>
+    <string name="value_manual">Manuel</string>
+    <string name="value_choose">Choisir</string>
+    <string name="value_show">Afficher</string>
+    <string name="value_hide">Masquer</string>
+
+    <string name="section_options">Options</string>
+    <string name="opt_keep_lit">Garder le dos allumé</string>
+    <string name="opt_keep_lit_sum">5 minutes tant que le lecteur est affiché</string>
+    <string name="opt_guard">Rester devant l\'écran Xiaomi</string>
+    <string name="opt_guard_sum">Empêche HyperOS de fermer le lecteur quand le dos s\'assombrit</string>
+    <string name="opt_badge">Démarrer en vue badge</string>
+    <string name="opt_badge_sum">Compteur de lecture et pastille compacte au lieu du visualiseur</string>
+
+    <string name="section_troubleshooting">Dépannage</string>
+    <string name="diag_open_player">Ouvrir le lecteur en plein écran</string>
+    <string name="diag_open_player_sum">Pour l\'essayer sur l\'écran principal</string>
+    <string name="diag_title">Diagnostic</string>
+    <string name="diag_sum">Écrans et derniers événements</string>
+    <string name="diag_copy">Copier le diagnostic</string>
+    <string name="diag_copy_sum">Pour le coller dans un message</string>
+    <string name="diag_displays">Écrans vus par Android</string>
+    <string name="diag_log">Journal</string>
+
+    <string name="footer">Au dos, appui long n\'importe où pour fermer le lecteur.\nMéthode pour l\'écran arrière reprise de l\'app libre Mi Back Screen (MIT).</string>
+
+    <string name="dialog_rear_title">Écran arrière</string>
+    <string name="dialog_rear_msg">Numéro d\'écran, tel qu\'affiché dans Diagnostic. Choisis Auto pour la détection automatique.</string>
+    <string name="dialog_ok">OK</string>
+    <string name="dialog_auto">Auto</string>
+    <string name="dialog_cancel">Annuler</string>
+
+    <string name="toast_restricted">Option grisée ? Infos de l\'appli → ⋮ → Autoriser les paramètres restreints. Ou autorise d\'abord Shizuku : un tap suffit ensuite.</string>
+    <string name="toast_get_shizuku">Installe Shizuku depuis le Play Store</string>
+    <string name="toast_no_rear">Aucun écran arrière trouvé · voir Diagnostic</string>
+    <string name="toast_launch_failed">Impossible d\'ouvrir le lecteur · voir Diagnostic</string>
+    <string name="toast_needs_shizuku">HyperOS refuse sans Shizuku · autorise-le d\'abord</string>
+    <string name="toast_nothing_on_rear">Rien au dos</string>
+    <string name="toast_xiaomi_restored">Écran Xiaomi rétabli</string>
+    <string name="toast_stranded">Impossible de l\'envoyer au dos · voir Diagnostic</string>
+    <string name="toast_move_refused">HyperOS a refusé le déplacement · voir Diagnostic</string>
+
+    <string name="np_brand">MEDIA CONTROL</string>
+    <string name="np_access_needed">Accès requis</string>
+    <string name="np_access_hint">Autorise l\'accès aux notifications dans l\'app</string>
+    <string name="np_nothing">Aucune lecture</string>
+    <string name="np_nothing_hint">Lance une vidéo ou de la musique</string>
+    <string name="np_live">EN DIRECT</string>
+    <string name="np_continuous">LECTURE CONTINUE</string>
+    <string name="np_access_badge">ACCÈS AUX NOTIFICATIONS REQUIS</string>
+    <plurals name="np_media_count">
+        <item quantity="one">%d MÉDIA</item>
+        <item quantity="other">%d MÉDIAS</item>
+    </plurals>
+</resources>

@@ -1,7 +1,10 @@
 <resources>
-    <style name="Theme.MediaControl" parent="@android:style/Theme.DeviceDefault.NoActionBar">
-        <item name="android:windowBackground">@color/navy</item>
-        <item name="android:colorAccent">@color/cyan</item>
+    <!-- Follows the system light / dark mode, like HyperOS's own apps. -->
+    <style name="Theme.MediaControl" parent="@android:style/Theme.DeviceDefault.DayNight">
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowBackground">@color/hyper_bg</item>
+        <item name="android:colorAccent">@color/hyper_accent</item>
     </style>
 
     <!--

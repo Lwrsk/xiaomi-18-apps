@@ -1,0 +1,12 @@
+<resources>
+    <color name="hyper_bg">#FF000000</color>
+    <color name="hyper_card">#FF1C1C1C</color>
+    <color name="hyper_text">#FFE8E8E8</color>
+    <color name="hyper_summary">#FF8A8A8A</color>
+    <color name="hyper_accent">#FF3B87FF</color>
+    <color name="hyper_on_accent">#FFFFFFFF</color>
+    <color name="hyper_secondary">#FF2A2A2A</color>
+    <color name="hyper_press">#1FFFFFFF</color>
+    <color name="hyper_switch_off">#FF3D3D3D</color>
+    <color name="hyper_preview_frame">#FF141414</color>
+</resources>

@@ -54,7 +54,7 @@ class RearActivity : Activity() {
             showPlayer(here)
         } else {
             AppLog.i("Toujours sur l'écran principal après ${STRANDED_MS / 1000} s : abandon")
-            toast("Impossible de l'envoyer au dos — voir Diagnostic")
+            toast(R.string.toast_stranded)
             finish()
         }
     }
@@ -84,7 +84,7 @@ class RearActivity : Activity() {
         val rear = RearDisplays.find(this)
         if (rear == null || !Shell.ready()) {
             AppLog.i("Ouvert sur l'écran principal, et ${if (rear == null) "aucun écran arrière trouvé" else "Shizuku n'est pas prêt"}")
-            toast("HyperOS l'a ouvert sur l'écran principal : active Shizuku (étape 2)")
+            toast(R.string.toast_needs_shizuku)
             finish()
             return
         }
@@ -96,7 +96,7 @@ class RearActivity : Activity() {
             if (!r.ok) {
                 main.post {
                     main.removeCallbacks(stranded)
-                    toast("HyperOS a refusé le déplacement — voir Diagnostic")
+                    toast(R.string.toast_move_refused)
                     finish()
                 }
             }
@@ -206,7 +206,7 @@ class RearActivity : Activity() {
         }
     }
 
-    private fun toast(message: String) {
+    private fun toast(message: Int) {
         Toast.makeText(applicationContext, message, Toast.LENGTH_LONG).show()
     }
 }

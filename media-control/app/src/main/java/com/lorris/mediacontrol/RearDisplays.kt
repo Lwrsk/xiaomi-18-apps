@@ -12,7 +12,14 @@ object RearDisplays {
     private const val LONG_SIDE = 976
     private const val SHORT_SIDE = 596
 
-    data class Info(val id: Int, val name: String, val width: Int, val height: Int, val flags: Int) {
+    data class Info(
+        val id: Int,
+        val name: String,
+        val width: Int,
+        val height: Int,
+        val flags: Int,
+        val state: Int = Display.STATE_UNKNOWN,
+    ) {
         val isPrivate: Boolean get() = (flags and Display.FLAG_PRIVATE) != 0
 
         fun describe(): String {
@@ -22,7 +29,13 @@ object RearDisplays {
                 if ((flags and Display.FLAG_PRESENTATION) != 0) add("présentation")
                 if ((flags and Display.FLAG_SECURE) != 0) add("sécurisé")
             }
-            return "#$id  $name  ${width}×$height" + if (tags.isEmpty()) "" else "  [${tags.joinToString()}]"
+            val power = when (state) {
+                Display.STATE_ON -> "allumé"
+                Display.STATE_OFF -> "éteint"
+                Display.STATE_DOZE, Display.STATE_DOZE_SUSPEND -> "veille"
+                else -> "état $state"
+            }
+            return "#$id  $name  ${width}×$height  $power" + if (tags.isEmpty()) "" else "  [${tags.joinToString()}]"
         }
     }
 
@@ -32,7 +45,7 @@ object RearDisplays {
         return dm.displays.map { d ->
             val m = DisplayMetrics()
             d.getRealMetrics(m)
-            Info(d.displayId, d.name ?: "?", m.widthPixels, m.heightPixels, d.flags)
+            Info(d.displayId, d.name ?: "?", m.widthPixels, m.heightPixels, d.flags, d.state)
         }
     }
 

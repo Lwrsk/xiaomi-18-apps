@@ -141,19 +141,28 @@ class RearActivity : Activity() {
         val pkg = packageName
         val keepLit = Prefs.keepLit(app)
         val guard = Prefs.guardXiaomi(app)
+        val launchToken = token ?: return
         thread(name = "mc-arrival") {
             AppLog.i("Réveil du dos : ${Shell.wake(rear).summary()}")
             if (keepLit) RearTweaks.keepLit(app)
-            if (guard) {
-                Thread.sleep(700)
-                val tasks = Shell.taskList()
-                when {
-                    tasks == null -> AppLog.i("Liste des tâches illisible")
-                    Tasks.xiaomiLauncherUnder(tasks, rear, pkg) -> {
-                        AppLog.i("Écran Xiaomi sous le lecteur → relancé sans son launcher : ${Shell.restartXiaomiRearApp().summary()}")
-                    }
-                    else -> AppLog.i("Tâches au dos : ${Tasks.packagesOn(tasks, rear).joinToString().ifBlank { "aucune" }}")
-                }
+            Thread.sleep(700)
+            var tasks = Shell.taskList()
+            if (tasks == null) {
+                AppLog.i("Liste des tâches illisible")
+                return@thread
+            }
+            var onRearNow = Tasks.packagesOn(tasks, rear)
+            AppLog.i("Tâches au dos (devant d'abord) : ${onRearNow.joinToString().ifBlank { "aucune" }}")
+            if (onRearNow.firstOrNull() != pkg) {
+                // Something (Xiaomi's back screen) is in front of the player: bring it forward.
+                AppLog.i("Lecteur caché → remis devant : ${Shell.startPlayer(pkg, rear, launchToken).summary()}")
+                Thread.sleep(600)
+                tasks = Shell.taskList() ?: return@thread
+                onRearNow = Tasks.packagesOn(tasks, rear)
+                AppLog.i("Tâches au dos maintenant : ${onRearNow.joinToString().ifBlank { "aucune" }}")
+            }
+            if (guard && Tasks.xiaomiLauncherUnder(tasks, rear, pkg)) {
+                AppLog.i("Écran Xiaomi sous le lecteur → relancé sans son launcher : ${Shell.restartXiaomiRearApp().summary()}")
             }
         }
     }
@@ -162,6 +171,7 @@ class RearActivity : Activity() {
         super.onNewIntent(intent)
         setIntent(intent)
         val t = intent.getStringExtra(EXTRA_TOKEN)
+        AppLog.i("Lecteur relancé (écran #${display?.displayId})")
         if (t != null && t == expectedToken && t != token) {
             token = t
             privileged = true

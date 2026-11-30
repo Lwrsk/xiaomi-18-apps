@@ -28,13 +28,14 @@ object RearLauncher {
         val existing = RearActivity.currentActivity()
         if (existing != null) {
             if (existing.isOnRear()) {
-                toast(app, "Déjà affiché au dos")
-                if (Shell.ready()) thread(name = "mc-wake") { Shell.wake(rear) }
-                return
+                // It may be there but hidden under Xiaomi's back screen, or on a dark back
+                // screen: launch it again, which brings it to the front and wakes the screen.
+                AppLog.i("Lecteur déjà sur l'écran #$rear : remise au premier plan")
+            } else {
+                // Stuck on the main screen: replace it (no restore, since a new launch follows).
+                RearActivity.expectedToken = null
+                existing.finish()
             }
-            // Stuck on the main screen: replace it (no restore, since a new launch follows).
-            RearActivity.expectedToken = null
-            existing.finish()
         }
 
         val token = UUID.randomUUID().toString()

@@ -1,0 +1,12 @@
+<resources>
+    <style name="Theme.MediaControl" parent="@android:style/Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">@color/navy</item>
+        <item name="android:colorAccent">@color/cyan</item>
+    </style>
+
+    <!--
+        See-through until it reaches the rear display: on its way there it may be opened on the
+        main screen for a moment, and it shouldn't flash over it.
+    -->
+    <style name="Theme.MediaControl.Rear" parent="@android:style/Theme.Translucent.NoTitleBar.Fullscreen" />
+</resources>
